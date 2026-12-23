@@ -75,10 +75,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(deferred);
       ++profileVersion.current;
       if (newSession?.user) {
-        if (previousUserId !== newSession.user.id) setProfile(null);
-        deferred = setTimeout(() => { if(mounted) void loadProfile(); },0);
+        if (previousUserId !== newSession.user.id) { setProfile(null); setIsLoading(true); }
+        deferred = setTimeout(() => { if(mounted) void loadProfile().finally(() => { if(mounted) setIsLoading(false); }); },0);
       } else {
-        setProfile(null);
+        setProfile(null); setIsLoading(false);
       }
     });
 
