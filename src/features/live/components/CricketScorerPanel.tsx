@@ -213,7 +213,7 @@ export function CricketScorerPanel({
     const result = state.target != null
       ? state.runs >= state.target
         ? `${battingTeam?.name} won`
-        : `${bowlingTeam?.name} won by ${state.target - state.runs - 1} runs`
+        : state.runs === state.target - 1 ? "Match tied" : `${bowlingTeam?.name} won by ${state.target - state.runs - 1} runs`
       : "Match complete";
     const isCompleted = match.status === "completed";
     return (

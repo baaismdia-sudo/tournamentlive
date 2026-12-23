@@ -78,7 +78,7 @@ export default function ScorekeeperMatchControlPage() {
         minute: liveScore ? Math.floor(liveScore.clock_elapsed_seconds / 60) : undefined,
         value: value ?? 1,
         scoreDelta: action.scoreDelta,
-        scoringTeam: action.scoreDelta ? team : undefined,
+        scoringTeam: action.scoreDelta ? (action.eventType === "own_goal" ? (team === "home" ? "away" : "home") : team) : undefined,
       })
     );
   };
@@ -97,7 +97,7 @@ export default function ScorekeeperMatchControlPage() {
 
       {!isConnected && (
         <div className="flex items-center gap-2 rounded-lg bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3 py-2 text-sm text-[var(--color-warning)]">
-          <WifiOff size={15} /> Reconnecting — your actions are queued and will sync automatically.
+          <WifiOff size={15} /> Reconnecting — wait for the latest score before recording another action.
         </div>
       )}
       {otherScorekeepers.length > 0 && (
