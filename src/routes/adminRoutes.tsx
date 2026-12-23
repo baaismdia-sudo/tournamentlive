@@ -36,6 +36,11 @@ import AdminWebhookLogsPage from "../pages/admin/AdminWebhookLogsPage";
 import AdminApiKeysPage from "../pages/admin/AdminApiKeysPage";
 import MonitoringPage from "../pages/admin/MonitoringPage";
 import AdminTestimonialsPage from "../pages/admin/AdminTestimonialsPage";
+import TaxesPage from "../pages/admin/TaxesPage";
+import PaymentSettingsPage from "../pages/admin/PaymentSettingsPage";
+import BlogPage from "../pages/admin/BlogPage";
+import FaqPage from "../pages/admin/FaqPage";
+import AdvertisementsPage from "../pages/admin/AdvertisementsPage";
 import ComingSoonPage from "../pages/admin/ComingSoonPage";
 
 // Every sidebar destination not yet built with real CRUD routes to
@@ -49,9 +54,9 @@ import ComingSoonPage from "../pages/admin/ComingSoonPage";
 // "reports" and "backup" have no dedicated table/feature to back them either.
 const DEFERRED_PATHS = [
   "website-builder", "homepage-builder", "navigation-builder", "footer-builder",
-  "taxes", "payment-settings",
+   
   "live-scores",
-  "cms", "blog", "faq", "advertisements",
+  "cms",   
   "reports", "backup",
 ];
 
@@ -100,6 +105,11 @@ export const adminRoutes: RouteObject[] = [
       { path: "webhook-logs", element: <AdminWebhookLogsPage /> },
       { path: "api-keys", element: <AdminApiKeysPage /> },
       { path: "monitoring", element: <MonitoringPage /> },
+      { path: "taxes", element: <TaxesPage /> },
+      { path: "payment-settings", element: <PaymentSettingsPage /> },
+      { path: "blog", element: <BlogPage /> },
+      { path: "faq", element: <FaqPage /> },
+      { path: "advertisements", element: <AdvertisementsPage /> },
       ...DEFERRED_PATHS.map((path) => ({ path, element: <ComingSoonPage /> })),
     ],
   },

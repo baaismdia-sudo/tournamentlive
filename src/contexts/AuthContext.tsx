@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
 import { getOwnProfile } from "../services/supabase/profiles";
@@ -29,9 +29,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileWithRole | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const profileVersion = useRef(0);
   const loadProfile = useCallback(async () => {
+    const version = ++profileVersion.current;
     try {
       const p = (await getOwnProfile()) as ProfileWithRole | null;
+      if (version !== profileVersion.current) return;
       setProfile(p);
       setLogRole(p?.roles?.name ?? null);
       // A signed-in user with no profile row looks "role-less" and gets bounced around
@@ -39,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!p) log.warn("auth.profile_missing");
     } catch (err) {
       // Previously swallowed: the user simply appeared to have no role / no access.
+      if (version !== profileVersion.current) return;
       log.fail("auth.profile_load_failed", err);
       setProfile(null);
     }
@@ -57,7 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    let deferred: ReturnType<typeof setTimeout> | undefined;
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, newSession) => {
       const previousUserId = getLogUserId();
       setSession(newSession);
       setUser(newSession?.user ?? null);
@@ -67,8 +72,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_IN" && newSession?.user && newSession.user.id !== previousUserId) log.info("auth.session.signed_in");
       if (event === "SIGNED_OUT") log.info("auth.session.signed_out", { previousUserId });
       if (event === "PASSWORD_RECOVERY") log.info("auth.session.password_recovery");
+      clearTimeout(deferred);
+      ++profileVersion.current;
       if (newSession?.user) {
-        await loadProfile();
+        if (previousUserId !== newSession.user.id) setProfile(null);
+        deferred = setTimeout(() => { if(mounted) void loadProfile(); },0);
       } else {
         setProfile(null);
       }
@@ -76,6 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mounted = false;
+      ++profileVersion.current;
+      clearTimeout(deferred);
       subscription.subscription.unsubscribe();
     };
   }, [loadProfile]);
