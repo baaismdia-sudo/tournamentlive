@@ -21,7 +21,7 @@ const DEFAULT_SECTIONS = [
 export default function HomePage() {
   const { tournament, siteSettings } = useSiteContext();
   const [streams, setStreams] = useState<{id:string;title:string;stream_url:string;provider:string}[]>([]);
-  const [stats, setStats] = useState({ teams: 0, matches: 0, venues: 0 });
+  const [stats, setStats] = useState<{ teams: number | null; matches: number | null }>({ teams: null, matches: null });
   const [liveMatches, setLiveMatches] = useState<any[]>([]);
   const [upcomingMatches, setUpcomingMatches] = useState<any[]>([]);
   const [results, setResults] = useState<any[]>([]);
@@ -39,10 +39,10 @@ export default function HomePage() {
     supabase.from("gallery").select("id, caption, media:media_library(file_url)").eq("tournament_id", tournament.id).order("sort_order").limit(8).then(({ data }) => setGalleryImages(data ?? []));
 
     Promise.all([
-      supabase.from("teams").select("id", { count: "exact", head: true }).eq("tournament_id", tournament.id).is("deleted_at", null),
-      supabase.from("matches").select("id", { count: "exact", head: true }).eq("tournament_id", tournament.id),
+      supabase.from("teams").select("id", { count: "exact" }).limit(1).eq("tournament_id", tournament.id).is("deleted_at", null),
+      supabase.from("matches").select("id", { count: "exact" }).limit(1).eq("tournament_id", tournament.id),
     ]).then(([teamsCount, matchesCount]) => {
-      setStats({ teams: teamsCount.count ?? 0, matches: matchesCount.count ?? 0, venues: 0 });
+      setStats({ teams: teamsCount.count, matches: matchesCount.count });
     });
   }, [tournament.id]);
 
@@ -60,7 +60,7 @@ export default function HomePage() {
     const matchSelect = "id, status, scheduled_at, home_score, away_score, home:teams!matches_home_team_id_fkey(name, logo_url), away:teams!matches_away_team_id_fkey(name, logo_url)";
     const load = async () => {
       const [live, upcoming, completed] = await Promise.all([
-        supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "live"),
+        supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).in("status", ["live","half_time","extra_time"]),
         supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "scheduled").order("scheduled_at").limit(4),
         supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "completed").order("ended_at", {ascending:false}).limit(4)
       ]);
@@ -177,10 +177,10 @@ export default function HomePage() {
   return <div className="space-y-12">{sections.filter((s) => isVisible(s.key)).map((s) => renderSection(s.key))}{siteSettings?.show_live_stream && streams.map(stream=><section key={stream.id} className="space-y-3"><SectionHeading title={stream.title} /><StreamEmbed streamUrl={stream.stream_url} provider={stream.provider}/></section>)}</div>;
 }
 
-function StatBox({ value, label }: { value: number; label: string }) {
+function StatBox({ value, label }: { value: number | null; label: string }) {
   return (
     <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-      <p className="text-2xl font-bold text-[var(--color-heading)]">{value}</p>
+      <p className="text-2xl font-bold text-[var(--color-heading)]">{value ?? "—"}</p>
       <p className="text-xs text-[var(--color-muted)]">{label}</p>
     </div>
   );
