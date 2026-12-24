@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
-import { Menu, X, Sun, Moon, Search } from "lucide-react";
+import { Menu, X, Sun, Moon, Search, Trophy, Radio } from "lucide-react";
 import { useTournamentSite } from "../features/publicSite/hooks/useTournamentSite";
 import { usePublicSiteTheme } from "../features/publicSite/hooks/usePublicSiteTheme";
 import { PageLoader } from "../components/ui/LoadingSpinner";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Seo } from "../components/seo/Seo";
 import { FloatingWhatsAppButton } from "../pages/publicSite/ContactPage";
+import { getDesign } from "../features/publicSite/design";
+import "../features/publicSite/premium.css";
 import { supabase } from "../lib/supabaseClient";
 
 type NavigationLink = { label: string; to: string; external?: boolean };
@@ -20,6 +22,7 @@ const NAV_ITEMS = (slug: string): NavigationLink[] => [
   { label: "Players", to: `/tournament/${slug}/players` },
   { label: "Statistics", to: `/tournament/${slug}/statistics` },
   { label: "Gallery", to: `/tournament/${slug}/gallery` },
+  { label: "Sponsors", to: `/tournament/${slug}/sponsors` },
   { label: "News", to: `/tournament/${slug}/news` },
 ];
 
@@ -95,9 +98,10 @@ export default function PublicSiteLayout() {
     );
   }
 
-  const navItems = NAV_ITEMS(tournament.slug).filter(item => (item.label !== "Gallery" || siteSettings?.show_gallery !== false) && (item.label !== "News" || siteSettings?.show_news !== false)).concat(customLinks?.tournamentId === tournament.id ? customLinks.links : []);
+  const design = getDesign(theme);
+  const navItems = NAV_ITEMS(tournament.slug).filter(item => (item.label !== "Sponsors" || siteSettings?.show_sponsors !== false) && (item.label !== "Gallery" || siteSettings?.show_gallery !== false) && (item.label !== "News" || siteSettings?.show_news !== false)).concat(customLinks?.tournamentId === tournament.id ? customLinks.links : []);
   return (
-    <div style={cssVars} data-public-theme={mode} className="min-h-screen bg-[var(--color-background)] font-body">
+    <div style={cssVars} data-public-theme={mode} data-preset={design.preset} data-card-style={design.card_style} data-nav-style={design.nav_style} className="scorio-public min-h-screen bg-[var(--color-background)] font-body">
       <Seo
         title={seo?.meta_title ?? tournament.name}
         description={seo?.meta_description ?? tournament.description ?? `Live scores, fixtures, and results for ${tournament.name}`}
@@ -105,43 +109,43 @@ export default function PublicSiteLayout() {
         imageUrl={seo?.og_image_url ?? tournament.cover_image_url ?? undefined}
       />
 
-      <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[color:color-mix(in_srgb,var(--color-surface)_90%,transparent)] backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link to={`/tournament/${tournament.slug}`} className="flex items-center gap-2.5">
+      <header className="sp-site-header sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link to={`/tournament/${tournament.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
             {tournament.logo_url ? (
-              <img src={tournament.logo_url} alt={tournament.name} className="h-9 w-9 rounded-lg object-cover" loading="lazy" />
+              <img src={tournament.logo_url} alt={tournament.name} className="h-11 w-11 shrink-0 rounded-lg object-contain" loading="lazy" />
             ) : (
-              <span className="inline-block h-9 w-9 rounded-lg" style={{ background: "var(--gradient-brand)" }} />
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]"><Trophy size={23}/></span>
             )}
-            <span className="font-heading text-base font-bold text-[var(--color-heading)]">{siteSettings?.site_title ?? tournament.name}</span>
+            <span className="min-w-0"><span className="block truncate font-heading text-lg font-extrabold text-[var(--color-heading)]">{siteSettings?.site_title || tournament.name}</span><span className="block truncate text-[10px] font-semibold uppercase tracking-widest text-[var(--color-muted)]">{tournament.sport}{tournament.season ? ` · ${tournament.season}` : ""}</span></span>
           </Link>
 
-          <nav className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 lg:flex">
-            {navItems.map((item, index) => item.external ? (
-              <a key={index} href={item.to} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-primary-ink)]">{item.label}</a>
-            ) : (
-              <NavLink
-                key={index}
-                to={item.to}
-                end={item.to === `/tournament/${tournament.slug}`}
-                className={({ isActive }) => `text-sm font-medium transition-colors ${isActive ? "text-[var(--color-primary-ink)]" : "text-[var(--color-text)] hover:text-[var(--color-primary-ink)]"}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to={`/tournament/${tournament.slug}/live`} className="sp-header-live hidden sm:flex"><Radio size={15}/> Live scores</Link>
             <Link to={`/tournament/${tournament.slug}/search`} aria-label="Search" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Search size={18} />
             </Link>
             {theme?.dark_mode_enabled !== false && <button onClick={toggleMode} aria-label="Toggle dark mode" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>}
-            <button onClick={() => setMobileOpen((v) => !v)} aria-label="Toggle menu" className="rounded-lg p-2 text-[var(--color-text)] lg:hidden">
+            <button onClick={() => setMobileOpen((v) => !v)} aria-label="Toggle menu" aria-expanded={mobileOpen} className="rounded-lg p-2 text-[var(--color-text)] lg:hidden">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
+          <nav className="sp-site-nav hidden w-full min-w-0 overflow-x-auto lg:flex">
+            {navItems.map((item, index) => item.external ? (
+              <a key={index} href={item.to} target="_blank" rel="noopener noreferrer" className="sp-nav-link">{item.label}</a>
+            ) : (
+              <NavLink
+                key={index}
+                to={item.to}
+                end={item.to === `/tournament/${tournament.slug}`}
+                className={({ isActive }) => `sp-nav-link ${isActive ? "sp-nav-active" : ""}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
         {mobileOpen && (
           <nav className="flex flex-col gap-1 border-t border-[var(--color-border)] px-4 py-3 lg:hidden">
@@ -156,18 +160,18 @@ export default function PublicSiteLayout() {
         )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <Outlet context={{ tournament, theme, siteSettings, seo }} />
       </main>
 
       <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-heading font-semibold text-[var(--color-heading)]">{tournament.name}</p>
               {siteSettings?.tagline && <p className="text-sm text-[var(--color-muted)]">{siteSettings.tagline}</p>}
             </div>
-            <div className="flex gap-4 text-sm text-[var(--color-muted)]">
+            <div className="flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
               <Link to={`/tournament/${tournament.slug}/about`} className="hover:text-[var(--color-primary-ink)]">About</Link>
               <Link to={`/tournament/${tournament.slug}/contact`} className="hover:text-[var(--color-primary-ink)]">Contact</Link>
               <Link to={`/tournament/${tournament.slug}/privacy`} className="hover:text-[var(--color-primary-ink)]">Privacy</Link>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { getDesign, PRESETS } from "../design";
 import type { SiteTheme } from "./useTournamentSite";
 
 const LIGHT_BASE = { background: "#F8FAFC", surface: "#FFFFFF", surfaceSecondary: "#F1F5F9", border: "#E2E8F0", heading: "#0F172A", text: "#475569", muted: "#64748B" };
@@ -28,10 +29,10 @@ function readableOn(hex: string): string {
  * chrome, and vice versa.
  */
 export function usePublicSiteTheme(theme: SiteTheme | null) {
-  const [mode, setMode] = useState<"light" | "dark">("light");
+  const [mode, setMode] = useState<"light" | "dark">("dark");
 
   useEffect(() => {
-    if (!theme) return;
+    if (!theme) { setMode("dark"); return; }
     if (theme.theme_mode === "light" || theme.theme_mode === "dark") setMode(theme.theme_mode);
     else setMode(theme.dark_mode_enabled ? "dark" : "light");
   }, [theme?.theme_mode, theme?.dark_mode_enabled]);
@@ -43,7 +44,7 @@ export function usePublicSiteTheme(theme: SiteTheme | null) {
   // never actually renders, even though everything else in the pipeline
   // (DB save, CSS var) is correct.
   useEffect(() => {
-    const families = Array.from(new Set([theme?.font_heading, theme?.font_body].filter(Boolean))) as string[];
+    const families = Array.from(new Set([theme?.font_heading, theme?.font_body].filter(f => f && !["Inter","Space Grotesk"].includes(f)))) as string[];
     if (families.length === 0) return;
 
     const linkId = "tournament-google-fonts";
@@ -64,16 +65,23 @@ export function usePublicSiteTheme(theme: SiteTheme | null) {
     };
   }, [theme?.font_heading, theme?.font_body]);
 
-  const cssVars = useMemo(() => {
+  const cssVars = useMemo(() => getPublicThemeVars(theme, mode), [theme, mode]);
+
+  return { mode, toggleMode: () => setMode((m) => (m === "light" ? "dark" : "light")), cssVars };
+}
+
+export function getPublicThemeVars(theme: SiteTheme | null, mode: "light" | "dark") {
     const base = mode === "dark" ? DARK_BASE : LIGHT_BASE;
-    const primary = theme?.primary_color ?? "#4F46E5";
-    const secondary = theme?.secondary_color ?? "#7C3AED";
-    const accent = theme?.accent_color ?? "#06B6D4";
+    const design = getDesign(theme);
+    const preset = PRESETS.find(p => p.id === design.preset)!;
+    const primary = theme?.primary_color ?? preset.primary;
+    const secondary = theme?.secondary_color ?? preset.secondary;
+    const accent = theme?.accent_color ?? preset.accent;
     return {
       "--color-primary": primary,
       "--color-primary-hover": primary,
       "--color-on-primary": readableOn(primary),
-      "--color-primary-ink": primary,
+      "--color-primary-ink": readableOn(primary) === (mode === "dark" ? "#FFFFFF" : "#0A0F1D") ? base.heading : primary,
       "--color-secondary": secondary,
       "--color-accent": accent,
       "--color-success": "#10B981",
@@ -81,7 +89,7 @@ export function usePublicSiteTheme(theme: SiteTheme | null) {
       "--color-warning": "#F59E0B",
       "--color-danger": "#EF4444",
       "--color-info": "#3B82F6",
-      "--color-background": base.background,
+      "--color-background": design.background_color ? (readableOn(design.background_color) === (mode === "dark" ? "#FFFFFF" : "#0A0F1D") ? design.background_color : `color-mix(in srgb, ${base.background} 85%, ${design.background_color})`) : base.background,
       "--color-surface": base.surface,
       "--color-surface-secondary": base.surfaceSecondary,
       "--color-border": base.border,
@@ -95,10 +103,8 @@ export function usePublicSiteTheme(theme: SiteTheme | null) {
       "--color-brand": primary,
       "--color-surface-alt": base.surfaceSecondary,
       "--color-text-muted": base.muted,
-      "--font-heading": theme?.font_heading ? `'${theme.font_heading}', sans-serif` : undefined,
-      "--font-body": theme?.font_body ? `'${theme.font_body}', sans-serif` : undefined,
+      "--font-heading": theme?.font_heading === "Space Grotesk" || !theme?.font_heading ? `"Space Grotesk Variable", "Space Grotesk", sans-serif` : theme.font_heading === "Inter" ? `"Inter Variable", Inter, sans-serif` : `'${theme.font_heading}', sans-serif`,
+      "--font-body": theme?.font_body === "Inter" || !theme?.font_body ? `"Inter Variable", Inter, sans-serif` : theme.font_body === "Space Grotesk" ? `"Space Grotesk Variable", "Space Grotesk", sans-serif` : `'${theme.font_body}', sans-serif`,
     } as React.CSSProperties;
-  }, [theme, mode]);
-
-  return { mode, toggleMode: () => setMode((m) => (m === "light" ? "dark" : "light")), cssVars };
 }
+

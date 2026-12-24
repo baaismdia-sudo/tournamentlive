@@ -30,6 +30,7 @@ export default function TournamentWizardPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sports, setSports] = useState<{ id: string; name: string }[]>([]);
+  const [sportsError,setSportsError] = useState("");
   const [plans, setPlans] = useState<{ id: string; name: string; duration: string }[]>([]);
 
   const [form, setForm] = useState<CreateTournamentPayload>({
@@ -38,13 +39,13 @@ export default function TournamentWizardPage() {
     format: "knockout",
     registrationStart: "", registrationEnd: "", startsAt: "", endsAt: "", timezone: "Asia/Kolkata",
     country: "India", state: "", city: "", venue: "", googleMapsUrl: "",
-    primaryColor: "#4F46E5", secondaryColor: "#7C3AED", fontHeading: "Manrope", fontBody: "Inter",
+    primaryColor: "#B8F34A", secondaryColor: "#145D4A", fontHeading: "Space Grotesk", fontBody: "Inter",
     isPublic: true, seoTitle: "", seoDescription: "", subdomain: "",
     rentalPlanId: "",
   });
 
   useEffect(() => {
-    supabase.from("sports").select("id, name").eq("status", "active").order("sort_order").then(({ data }) => setSports(data ?? []));
+    supabase.from("sports").select("id, name").eq("status", "active").order("sort_order").then(({ data,error }) => {setSports(data ?? []);setSportsError(error ? "Could not load sports. Refresh and try again." : data?.length ? "" : "No active sports are available. Contact the platform administrator.");});
     supabase.from("rental_plans").select("id, name, duration").eq("is_active", true).order("sort_order").then(({ data }) => setPlans(data ?? []));
   }, []);
 
@@ -118,6 +119,7 @@ export default function TournamentWizardPage() {
             <TextField label="Tournament name" value={form.name} onChange={handleNameChange} />
             <TextField label="Slug" value={form.slug} onChange={(v) => {update("slug", slugify(v));update("subdomain",slugify(v));}} />
             <SelectField label="Sport" value={form.sport} onChange={(v) => update("sport", v)} options={[{ value: "", label: "Select a sport" }, ...sports.map((s) => ({ value: s.name, label: s.name }))]} />
+            {sportsError&&<p role="alert" className="text-sm text-[var(--color-danger)]">{sportsError}</p>}
             <TextField label="Season (e.g. 2026)" value={form.season} onChange={(v) => update("season", v)} />
             <TextAreaField label="Description" value={form.description} onChange={(v) => update("description", v)} />
             <div className="grid grid-cols-2 gap-3">

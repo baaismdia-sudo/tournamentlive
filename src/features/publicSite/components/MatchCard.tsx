@@ -1,42 +1,14 @@
 import { Link } from "react-router-dom";
 import { Radio } from "lucide-react";
-
-interface MatchCardTeam { name: string; logo_url: string | null }
-interface Match {
-  id: string; status: string; scheduled_at: string | null; home_score: number; away_score: number;
-  home: MatchCardTeam | null; away: MatchCardTeam | null;
+import "../premium.css";
+interface MatchCardTeam {name:string; logo_url:string|null}
+interface Match {id:string; status:string; scheduled_at:string|null; home_score:number; away_score:number; home:MatchCardTeam|null; away:MatchCardTeam|null}
+export function MatchCard({match}:{match:Match}) {
+  const isLive=["live","half_time","extra_time","penalty_shootout","warm_up"].includes(match.status);
+  const isScheduled=["scheduled","pending","postponed","cancelled"].includes(match.status);
+  return <Link to={`/live/${match.id}`} className="sp-match"><div className="sp-match-meta">{isLive?<span className="sp-match-live"><Radio size={13}/> LIVE · {match.status==="live"?"In play":match.status.replaceAll("_"," ")}</span>:<span className="capitalize">{match.status.replaceAll("_"," ")}</span>}{match.scheduled_at&&<span>{new Date(match.scheduled_at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</span>}</div><div className="sp-match-score"><Team team={match.home}/><strong className="sp-score">{isScheduled?"VS":`${match.home_score} – ${match.away_score}`}</strong><Team team={match.away}/></div></Link>
 }
-
-export function MatchCard({ match }: { match: Match }) {
-  const isLive = ["live", "half_time", "extra_time", "penalty_shootout", "warm_up"].includes(match.status);
-  return (
-    <Link to={`/live/${match.id}`} className="block rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-shadow hover:shadow-[var(--shadow-md)]">
-      <div className="flex items-center justify-between text-xs text-[var(--color-muted)]">
-        {isLive ? (
-          <span className="flex items-center gap-1 font-semibold text-[var(--color-danger)]"><Radio size={11} /> LIVE</span>
-        ) : (
-          <span className="capitalize">{match.status.replace("_", " ")}</span>
-        )}
-        {match.scheduled_at && <span>{new Date(match.scheduled_at).toLocaleString()}</span>}
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <TeamRow team={match.home} />
-        <span className="font-mono text-sm font-semibold text-[var(--color-heading)]">
-          {match.status === "scheduled" ? "vs" : `${match.home_score} - ${match.away_score}`}
-        </span>
-        <TeamRow team={match.away} align="right" />
-      </div>
-    </Link>
-  );
-}
-
-function TeamRow({ team, align = "left" }: { team: MatchCardTeam | null; align?: "left" | "right" }) {
-  return (
-    <div className={`flex flex-1 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
-      <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-[var(--color-surface-secondary)] text-xs">
-        {team?.logo_url ? <img src={team.logo_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : "🏳️"}
-      </div>
-      <span className="truncate text-sm text-[var(--color-text)]">{team?.name ?? "TBD"}</span>
-    </div>
-  );
+function Team({team}:{team:MatchCardTeam|null}) {
+  const initials=team?.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()??"—";
+  return <div className="sp-match-team"><span className="sp-team-emblem">{team?.logo_url?<img src={team.logo_url} alt="" loading="lazy"/>:initials}</span><span>{team?.name??"TBD"}</span></div>;
 }
