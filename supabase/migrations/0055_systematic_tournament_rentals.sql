@@ -295,12 +295,12 @@ end $$;
 revoke execute on function public.process_rental_lifecycle() from public,anon,authenticated;
 grant execute on function public.process_rental_lifecycle() to service_role;
 
-do $$ declare t text; cmd text; expr text; begin
+do $$ declare t text; v_cmd text; expr text; begin
  foreach t in array array['match_lineups','match_official_assignments'] loop
   expr:='(public.is_super_admin() or exists(select 1 from public.matches m where m.id=match_id and public.can_modify_tournament(m.tournament_id)))';
-  foreach cmd in array array['insert','update','delete'] loop
-   if not exists(select 1 from pg_policies where schemaname='public' and tablename=t and policyname='scorio_rental_'||cmd) then
-    execute format('create policy scorio_rental_%s on public.%I as restrictive for %s to authenticated %s',cmd,t,cmd,case cmd when 'insert' then 'with check ('||expr||')' when 'delete' then 'using ('||expr||')' else 'using ('||expr||') with check ('||expr||')' end);
+  foreach v_cmd in array array['insert','update','delete'] loop
+   if not exists(select 1 from pg_policies where schemaname='public' and tablename=t and policyname='scorio_rental_'||v_cmd) then
+    execute format('create policy scorio_rental_%s on public.%I as restrictive for %s to authenticated %s',v_cmd,t,v_cmd,case v_cmd when 'insert' then 'with check ('||expr||')' when 'delete' then 'using ('||expr||')' else 'using ('||expr||') with check ('||expr||')' end);
    end if;
   end loop;
  end loop;
@@ -341,9 +341,9 @@ begin
  return new;
 end $$;
 
-do $$ declare cmd text; expr text; begin
+do $$ declare v_cmd text; expr text; begin
  expr:='(public.is_super_admin() or exists(select 1 from public.players pl join public.teams t on t.id=pl.team_id where pl.id=player_id and public.can_modify_tournament(t.tournament_id)))';
- foreach cmd in array array['insert','update','delete'] loop
-  execute format('create policy scorio_rental_stat_%s on public.player_statistics as restrictive for %s to authenticated %s',cmd,cmd,case cmd when 'insert' then 'with check ('||expr||')' when 'delete' then 'using ('||expr||')' else 'using ('||expr||') with check ('||expr||')' end);
+ foreach v_cmd in array array['insert','update','delete'] loop
+  execute format('create policy scorio_rental_stat_%s on public.player_statistics as restrictive for %s to authenticated %s',v_cmd,v_cmd,case v_cmd when 'insert' then 'with check ('||expr||')' when 'delete' then 'using ('||expr||')' else 'using ('||expr||') with check ('||expr||')' end);
  end loop;
 end $$;
