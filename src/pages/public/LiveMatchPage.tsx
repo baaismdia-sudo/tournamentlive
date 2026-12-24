@@ -11,6 +11,7 @@ import { CommentaryFeed } from "../../features/live/components/CommentaryFeed";
 import { ShareBar } from "../../features/live/components/ShareBar";
 import { StreamEmbed } from "../../features/live/components/StreamEmbed";
 import { MatchReportButton } from "../../features/live/components/MatchReportButton";
+import { isTournamentArchive } from "../../features/publicSite/design";
 import { getSportConfig } from "../../features/live/data/sportEventConfigs";
 import { PageLoader } from "../../components/ui/LoadingSpinner";
 import { Seo } from "../../components/seo/Seo";
@@ -26,6 +27,9 @@ export default function LiveMatchPage() {
   const { match, liveScore, events, commentary, isLoading } = useRealtimeMatch(id);
   const [tab, setTab] = useState<Tab>("summary");
   const [sport, setSport] = useState("football");
+  const [tournamentAccess,setTournamentAccess]=useState<{status:string;rental_ends_at:string|null}|null>(null);
+  const [now,setNow]=useState(Date.now());
+  const archived=!!tournamentAccess&&isTournamentArchive(tournamentAccess,now);
   const [tournamentName, setTournamentName] = useState("");
   const [homeTeam, setHomeTeam] = useState<TeamInfo | null>(null);
   const [awayTeam, setAwayTeam] = useState<TeamInfo | null>(null);
@@ -36,10 +40,7 @@ export default function LiveMatchPage() {
 
   useEffect(() => {
     if (!match) return;
-    supabase.from("tournaments").select("sport, name").eq("id", match.tournament_id).single().then(({ data }) => {
-      setSport(data?.sport ?? "football");
-      setTournamentName(data?.name ?? "");
-    });
+
     if (match.home_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.home_team_id).single().then(({ data }) => setHomeTeam(data));
     if (match.away_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.away_team_id).single().then(({ data }) => setAwayTeam(data));
     supabase.from("match_lineups").select("player_id, is_starting, position, team_id, players(full_name)").eq("match_id", match.id).then(({ data }) => setLineups((data ?? []) as unknown as LineupRow[]));
@@ -49,6 +50,13 @@ export default function LiveMatchPage() {
       supabase.from("players").select("id, full_name").in("team_id", teamIds).then(({ data }) => setTeamPlayers(data ?? []));
     }
   }, [match?.id, match?.home_team_id, match?.away_team_id, match?.tournament_id]);
+
+  useEffect(()=>{
+    if(!match?.tournament_id)return;let active=true;
+    const load=()=>supabase.from("tournaments").select("sport,name,status,rental_ends_at").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentAccess(data);setNow(Date.now());}});
+    void load();const timer=window.setInterval(load,15000);const channel=supabase.channel(`live-rental:${match.tournament_id}`).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${match.tournament_id}`},()=>void load()).subscribe();
+    return()=>{active=false;window.clearInterval(timer);void supabase.removeChannel(channel);};
+  },[match?.tournament_id]);
 
   useEffect(() => {
     const venueId = (match as unknown as { venue_id?: string })?.venue_id;
@@ -62,7 +70,7 @@ export default function LiveMatchPage() {
 
   const config = getSportConfig(sport);
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-  const shareText = `${homeTeam?.name ?? "Home"} vs ${awayTeam?.name ?? "Away"} — live on Scorio`;
+  const shareText = `${homeTeam?.name ?? "Home"} vs ${awayTeam?.name ?? "Away"} — ${archived?"archived score":"live"} on Scorio`;
 
   const TABS: { key: Tab; label: string }[] = [
     { key: "summary", label: "Summary" },
@@ -78,13 +86,14 @@ export default function LiveMatchPage() {
 
       <p className="text-center text-xs font-medium uppercase tracking-wide text-[var(--color-muted)]">{tournamentName} {match.round && `· ${match.round}`}</p>
 
+      {archived&&<p role="status" className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm text-[var(--color-muted)]">Archived tournament · Last recorded scores and match events. Live updates have ended.</p>}
       {sport.toLowerCase() === "cricket" ? (
-        <CricketUmpireView liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} players={teamPlayers} />
+        <CricketUmpireView liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} players={teamPlayers} archived={archived}/>
       ) : (
-        <Scoreboard match={match} liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} />
+        <Scoreboard match={match} liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} archived={archived}/>
       )}
 
-      {stream?.is_active && <StreamEmbed streamUrl={stream.stream_url} provider={stream.provider} />}
+      {!archived&&stream?.is_active && <StreamEmbed streamUrl={stream.stream_url} provider={stream.provider} />}
 
       <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--color-muted)]">
         {venueDetail && (

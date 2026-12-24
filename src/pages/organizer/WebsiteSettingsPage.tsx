@@ -185,6 +185,8 @@ export default function WebsiteSettingsPage() {
                 <TextField label="Body font" value={theme.font_body} onChange={(v) => setTheme((t) => ({ ...t, font_body: v }))} />
               </div>
               <SelectField label="Default appearance" value={theme.theme_mode??"auto"} onChange={v=>{setTheme(t=>({...t,theme_mode:v as SiteTheme["theme_mode"]}));setDarkPreview(v==="dark"||(v==="auto"&&theme.dark_mode_enabled));}} options={[{value:"dark",label:"Dark"},{value:"light",label:"Light"},{value:"auto",label:"Auto (dark-mode setting)"}]}/>
+              <SelectField label="Website page layout" value={design.page_layout} onChange={v=>changeDesign("page_layout",v as DesignOptions["page_layout"])} options={[{value:"matchday",label:"Matchday · paired scoreboard and standings"},{value:"editorial",label:"Editorial · full-width sections"},{value:"compact",label:"Compact · focused and minimal"}]}/>
+              <SelectField label="Content width" value={design.content_width} onChange={v=>changeDesign("content_width",v as DesignOptions["content_width"])} options={[{value:"standard",label:"Standard"},{value:"wide",label:"Wide stadium layout"}]}/>
               <SelectField label="Hero layout" value={design.hero_style} onChange={v=>changeDesign("hero_style",v as DesignOptions["hero_style"])} options={[{value:"split",label:"Split scoreboard"},{value:"banner",label:"Wide banner"},{value:"compact",label:"Compact"}]}/>
               <div className="grid grid-cols-2 gap-3">
                 <SelectField label="Card style" value={design.card_style} onChange={v=>changeDesign("card_style",v as DesignOptions["card_style"])} options={[{value:"rounded",label:"Rounded"},{value:"soft",label:"Soft corners"},{value:"sharp",label:"Sharp"}]}/>

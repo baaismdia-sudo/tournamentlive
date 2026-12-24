@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
-import { Menu, X, Sun, Moon, Search, Trophy, Radio } from "lucide-react";
+import { Menu, X, Sun, Moon, Search, Trophy, Radio, Archive as ArchiveIcon } from "lucide-react";
 import { useTournamentSite } from "../features/publicSite/hooks/useTournamentSite";
 import { usePublicSiteTheme } from "../features/publicSite/hooks/usePublicSiteTheme";
 import { PageLoader } from "../components/ui/LoadingSpinner";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Seo } from "../components/seo/Seo";
 import { FloatingWhatsAppButton } from "../pages/publicSite/ContactPage";
-import { getDesign } from "../features/publicSite/design";
+import { getDesign, isTournamentArchive } from "../features/publicSite/design";
 import "../features/publicSite/premium.css";
 import { supabase } from "../lib/supabaseClient";
 
@@ -89,7 +89,7 @@ export default function PublicSiteLayout() {
     );
   }
 
-  if (siteSettings?.maintenance_mode) {
+  if (siteSettings?.maintenance_mode && !isTournamentArchive(tournament)) {
     return (
       <div style={cssVars} data-public-theme={mode} className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--color-background)] p-6 text-center">
         <p className="font-heading text-xl font-semibold text-[var(--color-heading)]">We'll be back shortly</p>
@@ -99,9 +99,10 @@ export default function PublicSiteLayout() {
   }
 
   const design = getDesign(theme);
+  const archived=isTournamentArchive(tournament);
   const navItems = NAV_ITEMS(tournament.slug).filter(item => (item.label !== "Sponsors" || siteSettings?.show_sponsors !== false) && (item.label !== "Gallery" || siteSettings?.show_gallery !== false) && (item.label !== "News" || siteSettings?.show_news !== false)).concat(customLinks?.tournamentId === tournament.id ? customLinks.links : []);
   return (
-    <div style={cssVars} data-public-theme={mode} data-preset={design.preset} data-card-style={design.card_style} data-nav-style={design.nav_style} className="scorio-public min-h-screen bg-[var(--color-background)] font-body">
+    <div style={cssVars} data-public-theme={mode} data-preset={design.preset} data-layout={design.page_layout} data-width={design.content_width} data-card-style={design.card_style} data-nav-style={design.nav_style} className="scorio-public min-h-screen bg-[var(--color-background)] font-body">
       <Seo
         title={seo?.meta_title ?? tournament.name}
         description={seo?.meta_description ?? tournament.description ?? `Live scores, fixtures, and results for ${tournament.name}`}
@@ -110,7 +111,7 @@ export default function PublicSiteLayout() {
       />
 
       <header className="sp-site-header sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="sp-shell mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to={`/tournament/${tournament.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
             {tournament.logo_url ? (
               <img src={tournament.logo_url} alt={tournament.name} className="h-11 w-11 shrink-0 rounded-lg object-contain" loading="lazy" />
@@ -121,7 +122,7 @@ export default function PublicSiteLayout() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link to={`/tournament/${tournament.slug}/live`} className="sp-header-live hidden sm:flex"><Radio size={15}/> Live scores</Link>
+            <Link to={`/tournament/${tournament.slug}/live`} className="sp-header-live hidden sm:flex"><Radio size={15}/> {archived?"Score archive":"Live scores"}</Link>
             <Link to={`/tournament/${tournament.slug}/search`} aria-label="Search" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Search size={18} />
             </Link>
@@ -148,7 +149,7 @@ export default function PublicSiteLayout() {
           </nav>
         </div>
         {mobileOpen && (
-          <nav className="flex flex-col gap-1 border-t border-[var(--color-border)] px-4 py-3 lg:hidden">
+          <nav className="flex max-h-[65vh] overflow-y-auto flex-col gap-1 border-t border-[var(--color-border)] px-4 py-3 lg:hidden">
             {navItems.map((item, index) => item.external ? (
               <a key={index} href={item.to} target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)]">{item.label}</a>
             ) : (
@@ -160,25 +161,16 @@ export default function PublicSiteLayout() {
         )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="sp-shell sp-content mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        {archived&&<div className="sp-archive-notice" role="status"><ArchiveIcon/><div><strong>Archived tournament</strong><span>Scores and results are preserved as a read-only record. Live updates have ended.</span></div></div>}
         <Outlet context={{ tournament, theme, siteSettings, seo }} />
       </main>
 
-      <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="font-heading font-semibold text-[var(--color-heading)]">{tournament.name}</p>
-              {siteSettings?.tagline && <p className="text-sm text-[var(--color-muted)]">{siteSettings.tagline}</p>}
-            </div>
-            <div className="flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
-              <Link to={`/tournament/${tournament.slug}/about`} className="hover:text-[var(--color-primary-ink)]">About</Link>
-              <Link to={`/tournament/${tournament.slug}/contact`} className="hover:text-[var(--color-primary-ink)]">Contact</Link>
-              <Link to={`/tournament/${tournament.slug}/privacy`} className="hover:text-[var(--color-primary-ink)]">Privacy</Link>
-              <Link to={`/tournament/${tournament.slug}/terms`} className="hover:text-[var(--color-primary-ink)]">Terms</Link>
-            </div>
-          </div>
-          <p className="mt-6 text-xs text-[var(--color-muted)]">{siteSettings?.footer_text ?? `© ${new Date().getFullYear()} ${tournament.name}. Powered by Scorio.`}</p>
+      <footer className="sp-footer border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">
+        <div className="sp-shell mx-auto max-w-7xl">
+          <div className="sp-footer-grid"><div className="sp-footer-brand"><span className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]">{tournament.logo_url?<img src={tournament.logo_url} alt="" className="h-10 w-10 object-contain"/>:<Trophy size={24}/>}</span><p className="font-heading text-xl font-bold text-[var(--color-heading)]">{siteSettings?.site_title||tournament.name}</p><p className="text-sm text-[var(--color-muted)]">{siteSettings?.tagline || [tournament.sport,tournament.season].filter(Boolean).join(" · ")}</p></div>
+          <div><h3>Competition</h3>{navItems.filter(i=>["Live Scores","Fixtures","Results","Points Table","Teams","Players","Statistics"].includes(i.label)).map(i=><Link key={i.to} to={i.to}>{archived&&i.label==="Live Scores"?"Score archive":i.label}</Link>)}</div><div><h3>Tournament</h3>{navItems.filter(i=>["News","Gallery","Sponsors"].includes(i.label)).map(i=><Link key={i.to} to={i.to}>{i.label}</Link>)}<Link to={`/tournament/${tournament.slug}/about`}>About</Link><Link to={`/tournament/${tournament.slug}/contact`}>Contact</Link></div></div>
+          <div className="sp-footer-bottom"><span>{siteSettings?.footer_text || `© ${new Date().getFullYear()} ${tournament.name}. Powered by Scorio.`}</span><span><Link to={`/tournament/${tournament.slug}/privacy`}>Privacy</Link> · <Link to={`/tournament/${tournament.slug}/terms`}>Terms</Link></span></div>
         </div>
       </footer>
 

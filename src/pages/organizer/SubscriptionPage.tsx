@@ -1,90 +1,41 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { CreditCard, Clock, MessageCircle, FileText, CheckCircle, AlertCircle } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
+import { useAuth } from "../../contexts/AuthContext";
 import { PageLoader } from "../../components/ui/LoadingSpinner";
 import { EmptyState } from "../../features/admin/components/EmptyState";
-import { CreditCard } from "lucide-react";
+import { rentalRef, rentalStatus, rentalStages, rentalBadge, rentalDurations, dateTime, money, timeRemaining } from "../../lib/rentals";
+import { rentalWhatsappUrl } from "../../services/supabase/rentalEnquiries";
+import { getErrorMessage } from "../../lib/errors";
 
-interface Subscription {
-  id: string;
-  status: string;
-  starts_at: string;
-  ends_at: string;
-  auto_renew: boolean;
-  rental_plans: { name: string; duration: string; price_cents: number; currency: string } | null;
-}
-
-function formatCurrency(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
-
-export default function SubscriptionPage() {
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    supabase
-      .from("subscriptions")
-      .select("*, rental_plans(name, duration, price_cents, currency)")
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        setSubscriptions((data ?? []) as unknown as Subscription[]);
-        setIsLoading(false);
-      });
-  }, []);
-
-  const statusColor: Record<string, string> = {
-    active: "bg-[color:color-mix(in_srgb,var(--color-success)_10%,transparent)] text-[var(--color-success)]",
-    trialing: "bg-[color:color-mix(in_srgb,var(--color-info)_10%,transparent)] text-[var(--color-info)]",
-    past_due: "bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] text-[var(--color-warning)]",
-    cancelled: "bg-[color:color-mix(in_srgb,var(--color-muted)_10%,transparent)] text-[var(--color-muted)]",
-    expired: "bg-[color:color-mix(in_srgb,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]",
-  };
-
-  if (isLoading) return <PageLoader label="Loading subscriptions..." />;
-
-  return (
-    <div className="space-y-6 p-6">
-      <title>Subscription · Scorio</title>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-xl font-bold text-[var(--color-heading)]">Subscription</h1>
-          <p className="text-sm text-[var(--color-muted)]">Your rental history across all tournaments.</p>
-        </div>
-        <Link to="/dashboard/subscription/enquire" className="rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">
-          Activate or renew a rental
-        </Link>
-      </div>
-
-      {subscriptions.length === 0 ? (
-        <EmptyState icon={CreditCard} title="No subscriptions yet" description="Rental plans are selected when you create a tournament." />
-      ) : (
-        <div className="space-y-3">
-          {subscriptions.map((sub) => (
-            <div key={sub.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-              <div>
-                <p className="font-medium text-[var(--color-heading)]">{sub.rental_plans?.name ?? "Plan"}</p>
-                <p className="text-xs text-[var(--color-muted)]">
-                  {new Date(sub.starts_at).toLocaleDateString()} → {new Date(sub.ends_at).toLocaleDateString()}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                {sub.rental_plans && <span className="text-sm font-medium text-[var(--color-heading)]">{formatCurrency(sub.rental_plans.price_cents, sub.rental_plans.currency)}</span>}
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusColor[sub.status]}`}>{sub.status.replace("_", " ")}</span>
-                {(sub.status === "expired" || sub.status === "cancelled") && (
-                  <Link to="/dashboard/subscription/enquire" className="rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">
-                    Renew
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="text-xs text-[var(--color-muted)]">
-        "Activate or renew" opens the WhatsApp enquiry flow — Super Admin reviews and activates it manually
-        from Admin → Rental Enquiries, and you'll get an email plus in-app notification once it's live.
-      </p>
-    </div>
-  );
+interface Subscription {id:string;status:string;starts_at:string;ends_at:string;tournament_id:string|null;plan_name_snapshot:string|null;price_cents_snapshot:number|null;currency_snapshot:string|null;duration_snapshot:string|null;rental_plans:{name:string;duration:string}|null;tournaments:{name:string;slug:string}|null}
+interface Request {id:string;status:string;tournament_name:string|null;tournament_id:string|null;quoted_plan_name:string|null;quoted_price_cents:number|null;quoted_currency:string|null;quoted_duration:string|null;agreed_amount_cents:number|null;requested_start_at:string|null;agreed_start_at:string|null;contract_confirmed_at:string|null;payment_verified_at:string|null;rejection_reason:string|null;created_at:string;rental_plans:{name:string}|null}
+const openStages=["pending","contacted","payment_pending","approved"];
+const stages=["pending","contacted","payment_pending","approved","activated"];
+export default function SubscriptionPage(){
+  const {profile}=useAuth(); const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [requests,setRequests]=useState<Request[]>([]);
+  const [isLoading,setIsLoading]=useState(true);const [error,setError]=useState("");const [busy,setBusy]=useState("");const [now,setNow]=useState(Date.now());
+  async function load(){if(!profile)return;setError("");const [s,r]=await Promise.all([supabase.from("subscriptions").select("id,status,starts_at,ends_at,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,rental_plans(name,duration),tournaments!subscriptions_tournament_id_fkey(name,slug)").eq("organizer_id",profile.id).order("starts_at",{ascending:false}),supabase.from("rental_enquiries").select("id,status,tournament_name,tournament_id,quoted_plan_name,quoted_price_cents,quoted_currency,quoted_duration,agreed_amount_cents,requested_start_at,agreed_start_at,contract_confirmed_at,payment_verified_at,rejection_reason,created_at,rental_plans(name)").eq("organizer_id",profile.id).order("created_at",{ascending:false})]);if(s.error||r.error)setError((s.error||r.error)!.message);else{setSubscriptions((s.data??[]) as unknown as Subscription[]);setRequests((r.data??[]) as unknown as Request[]);}setIsLoading(false);}
+  useEffect(()=>{if(!profile){setIsLoading(false);return;}void load();const timer=window.setInterval(()=>{setNow(Date.now());void load();},30000);return()=>window.clearInterval(timer);},[profile?.id]);
+  async function cancel(r:Request){if(!window.confirm("Cancel this unpaid rental request?"))return;setBusy(r.id);try{const {error}=await supabase.rpc("cancel_own_rental_request",{p_enquiry_id:r.id});if(error)throw error;await load();}catch(e){setError(getErrorMessage(e));}finally{setBusy("");}}
+  async function whatsapp(id:string){setBusy(id);try{const url=await rentalWhatsappUrl(id);window.location.assign(url);}catch(e){setError(getErrorMessage(e));}finally{setBusy("");}}
+  if(isLoading)return <PageLoader label="Loading rentals..."/>;
+  const statuses=subscriptions.map(s=>rentalStatus(s.status,s.starts_at,s.ends_at,now));
+  return <div className="space-y-6 p-4 sm:p-6"><title>My rentals · Scorio</title>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-heading text-xl font-bold text-[var(--color-heading)]">My rentals</h1><p className="text-sm text-[var(--color-muted)]">Track your tournament contracts, payment, activation and renewals.</p></div><Link to="/dashboard/subscription/enquire" className="rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)]">Rent or renew</Link></div>
+    {error&&<p role="alert" className="rounded-lg border border-[var(--color-danger)] p-3 text-sm text-[var(--color-danger)]">{error}</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[{label:"Active rentals",n:statuses.filter(s=>s==="active").length},{label:"Scheduled",n:statuses.filter(s=>s==="scheduled").length},{label:"Open requests",n:requests.filter(r=>openStages.includes(r.status)).length},{label:"Expired",n:statuses.filter(s=>s==="expired").length}].map(x=><div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4" key={x.label}><p className="text-xs text-[var(--color-muted)]">{x.label}</p><p className="mt-1 text-2xl font-bold text-[var(--color-heading)]">{x.n}</p></div>)}</div>
+    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-heading text-base font-semibold text-[var(--color-heading)]">Rental contracts</h2><Link to="/dashboard/invoices" className="flex items-center gap-1 text-sm text-[var(--color-primary-ink)]"><FileText size={16}/> Invoices</Link></div>
+    {subscriptions.length===0?<EmptyState icon={CreditCard} title="No rentals yet" description="Create a tournament draft, then request a rental. Your data is saved before activation."/>:<div className="grid gap-3 xl:grid-cols-2">{subscriptions.map((s,i)=>{const status=statuses[i],end=new Date(s.ends_at).getTime(),start=new Date(s.starts_at).getTime(),left=Math.max(0,Math.min(100,(end-now)/Math.max(1,end-start)*100));return <article key={s.id} className="space-y-4 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold text-[var(--color-heading)]">{s.tournaments?.name??"Legacy rental"}</p><p className="text-xs text-[var(--color-muted)]">{s.plan_name_snapshot??s.rental_plans?.name??"Plan"} · {rentalDurations[s.duration_snapshot??s.rental_plans?.duration??""]??"—"}</p></div><span className={`h-fit rounded-full px-2.5 py-1 text-xs capitalize ${rentalBadge(status)}`}>{status}</span></div>
+    <div className="grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-[var(--color-muted)]">Starts</p>{dateTime(s.starts_at)}</div><div><p className="text-xs text-[var(--color-muted)]">Ends</p>{dateTime(s.ends_at)}</div><div><p className="text-xs text-[var(--color-muted)]">Agreed payment</p>{s.price_cents_snapshot==null?"Legacy amount not recorded":money(s.price_cents_snapshot,s.currency_snapshot??"INR")}</div><div><p className="text-xs text-[var(--color-muted)]">{status==="active"?"Remaining":"Access"}</p>{status==="active"?timeRemaining(s.ends_at,now):status==="scheduled"?"Scheduled":status==="expired"?"Read-only archive":status==="suspended"?"Suspended":"Inactive"}</div></div>
+    {status==="active"&&<div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface-secondary)]" role="progressbar" aria-label="Remaining rental percentage" aria-valuenow={Math.round(left)}><div className="h-full rounded-full bg-[var(--color-success)]" style={{width:`${left}%`}}/></div>}
+    <div className="flex flex-wrap gap-2 border-t border-[var(--color-border)] pt-3">{s.tournament_id&&<><Link to={`/dashboard/tournaments/${s.tournament_id}`} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs">Tournament</Link>{["active","expired"].includes(status)&&<Link to={`/dashboard/subscription/enquire?tournament=${s.tournament_id}`} className="rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-[var(--color-on-primary)]">Renew or extend</Link>}</>}{status==="expired"&&s.tournaments?.slug&&<a href={`/tournament/${s.tournaments.slug}`} target="_blank" rel="noreferrer" className="text-xs text-[var(--color-primary-ink)] self-center">View archive</a>}</div></article>})}</div>}</section>
+    <section className="space-y-3"><h2 className="font-heading text-base font-semibold text-[var(--color-heading)]">Rental requests</h2>{!requests.length?<EmptyState icon={Clock} title="No rental requests yet"/>:requests.map(r=><article key={r.id} className="space-y-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5"><div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="font-semibold text-[var(--color-heading)]">{r.tournament_name??"Legacy request"}</p><p className="break-all font-mono text-[10px] text-[var(--color-muted)]">{rentalRef(r.id)}</p><p className="mt-1 text-xs text-[var(--color-muted)]">{r.quoted_plan_name??r.rental_plans?.name} · {dateTime(r.created_at)}</p></div><span className={`h-fit rounded-full px-2.5 py-1 text-xs ${rentalBadge(r.status)}`}>{rentalStages[r.status]??r.status}</span></div>
+    {stages.includes(r.status)&&<div className="grid grid-cols-5 gap-1" aria-label="Rental progress">{stages.map((x,i)=><div key={x} className="text-center"><div className={`mb-1 h-1.5 rounded-full ${i<=stages.indexOf(r.status)?"bg-[var(--color-success)]":"bg-[var(--color-border)]"}`}/><span className="text-[9px] sm:text-xs text-[var(--color-muted)]">{["Request","Discussion","Contract","Payment","Confirmed"][i]}</span></div>)}</div>}
+    <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>Quoted: <b>{money(r.quoted_price_cents,r.quoted_currency??"INR")}</b></span>{r.agreed_amount_cents!=null&&<span>Agreed: <b>{money(r.agreed_amount_cents,r.quoted_currency??"INR")}</b></span>}<span>Start: {dateTime(r.agreed_start_at??r.requested_start_at)}</span></div>
+    {r.payment_verified_at&&<p className="flex items-center gap-1 text-xs text-[var(--color-success)]"><CheckCircle size={14}/> Payment verified</p>}{r.rejection_reason&&<p className="flex items-center gap-1 text-xs text-[var(--color-danger)]"><AlertCircle size={14}/>{r.rejection_reason}</p>}
+    {openStages.includes(r.status)&&<div className="flex flex-wrap gap-2"><button disabled={busy===r.id} onClick={()=>whatsapp(r.id)} className="flex items-center gap-1 rounded-lg bg-[#25D366] px-3 py-2 text-xs font-semibold text-black"><MessageCircle size={14}/> Follow up on WhatsApp</button>{r.status!=="approved"&&<button disabled={busy===r.id} onClick={()=>cancel(r)} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs">Cancel unpaid request</button>}</div>}</article>)}</section>
+    <p className="text-xs text-[var(--color-muted)]">Payments and rental agreements are handled manually through Scorio's WhatsApp team. Expired published sites stay available as read-only archives; renewal retains their URL and data.</p>
+  </div>;
 }

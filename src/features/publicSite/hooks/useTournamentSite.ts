@@ -15,6 +15,7 @@ export interface SiteTournament {
   cover_image_url: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  rental_ends_at?: string|null;
 }
 
 export interface SiteTheme {
@@ -95,7 +96,7 @@ export function useTournamentSite() {
 
     supabase
       .from("tournaments")
-      .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at")
+      .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at, rental_ends_at")
       .eq("slug", slug)
       .maybeSingle()
       .then(async ({ data: tournamentData }) => {
@@ -138,7 +139,16 @@ export function useTournamentSite() {
           .subscribe();
       });
 
+    const refresh = window.setInterval(async () => {
+      const {data,error}=await supabase.from("tournaments")
+        .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at, rental_ends_at")
+        .eq("slug",slug).maybeSingle();
+      if (!mounted || error) return;
+      setTournament(data);
+      setNotFound(!data);
+    },30000);
     return () => {
+      window.clearInterval(refresh);
       mounted = false;
       if (channel) supabase.removeChannel(channel);
     };

@@ -114,6 +114,7 @@ export async function duplicateTournament(tournamentId: string) {
       button_style: originalTheme?.button_style,
       card_style: originalTheme?.card_style,
       theme_mode: originalTheme?.theme_mode,
+      design_options: originalTheme?.design_options,
       header_config: originalTheme?.header_config,
       footer_config: originalTheme?.footer_config,
       newsletter_enabled: originalTheme?.newsletter_enabled,
@@ -127,6 +128,7 @@ export async function duplicateTournament(tournamentId: string) {
       show_news: originalSite?.show_news,
       show_live_stream: originalSite?.show_live_stream,
       footer_text: originalSite?.footer_text,
+      homepage_sections: originalSite?.homepage_sections,
     }),
     supabase.from("seo_settings").insert({
       tournament_id: copy.id,

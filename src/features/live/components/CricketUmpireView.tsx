@@ -22,8 +22,9 @@ function timeAgo(iso: string | null | undefined) {
 }
 
 export function CricketUmpireView({
-  liveScore, homeTeam, awayTeam, players,
+  liveScore, homeTeam, awayTeam, players, archived=false,
 }: {
+  archived?:boolean;
   liveScore: LiveScoreRow | null;
   homeTeam: TeamInfo | null;
   awayTeam: TeamInfo | null;
@@ -82,7 +83,7 @@ export function CricketUmpireView({
     <div className="overflow-hidden rounded-card border border-[var(--color-border)] bg-gradient-to-b from-[var(--color-surface)] to-[var(--color-surface-secondary)]">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-danger)]">
-          <Radio size={12} className="animate-pulse" /> LIVE
+          <Radio size={12} className={archived?"":"animate-pulse"} /> {archived?"RECORDED SCORE":"LIVE"}
         </span>
         <span className="text-[11px] text-[var(--color-muted)]">Updated {timeAgo(liveScore?.updated_at)}</span>
       </div>

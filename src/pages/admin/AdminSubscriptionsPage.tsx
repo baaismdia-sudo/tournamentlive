@@ -1,3 +1,5 @@
+import { dateTime, money, rentalStatus, rentalDurations } from "../../lib/rentals";
+import { getErrorMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -8,6 +10,7 @@ interface SubscriptionRow {
   starts_at: string;
   ends_at: string | null;
   auto_renew: boolean;
+  tournament_id:string|null; tournament:{name:string}|null;plan_name_snapshot:string|null;price_cents_snapshot:number|null;currency_snapshot:string|null;duration_snapshot:string|null;
   organizer: { full_name: string; email: string } | null;
   plan: { name: string; price_cents: number; currency: string; duration: string } | null;
 }
@@ -46,7 +49,7 @@ export default function AdminSubscriptionsPage() {
     let query = supabase
       .from("subscriptions")
       .select(
-        "id, status, starts_at, ends_at, auto_renew, organizer:profiles(full_name, email), plan:rental_plans(name, price_cents, currency, duration)",
+        "id,status,starts_at,ends_at,auto_renew,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,tournament:tournaments!subscriptions_tournament_id_fkey(name),organizer:profiles(full_name,email),plan:rental_plans(name,price_cents,currency,duration)",
         { count: "exact" }
       )
       .order("starts_at", { ascending: false })
@@ -74,20 +77,15 @@ export default function AdminSubscriptionsPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const updateStatus = async (row: SubscriptionRow, status: SubscriptionRow["status"]) => {
-    const extra: Record<string, unknown> = { status };
-    if (status === "cancelled") extra.cancelled_at = new Date().toISOString();
-    const { error: err } = await supabase.from("subscriptions").update(extra).eq("id", row.id);
-    if (err) {
-      notify(`Failed: ${err.message}`);
-      return;
-    }
-    notify(`Subscription marked ${status}`);
-    load();
+  const [busy,setBusy] = useState("");
+  const act = async (row:SubscriptionRow, kind:"extend"|"suspend"|"resume"|"cancel") => {
+    if(busy)return;
+    let args:Record<string,unknown>={p_subscription_id:row.id};
+    if(kind==="extend"){const v=window.prompt("Extend the latest rental by how many days?","7");if(v===null)return;const days=Number(v);if(!Number.isInteger(days)||days<1||days>3650){notify("Enter a valid number of days.");return;}args.p_days=days;}
+    if(kind==="cancel"){const reason=window.prompt("Reason for cancelling this rental (no automatic refund):");if(reason===null)return;args.p_reason=reason;}
+    if(kind==="suspend"&&!window.confirm("Suspend this rental and restrict access?"))return;
+    setBusy(row.id);try{const {error}=await supabase.rpc(`admin_${kind}_subscription`,args);if(error)throw error;notify("Rental updated.");await load();}catch(err){notify(getErrorMessage(err));}finally{setBusy("");}
   };
-
-  const formatPrice = (cents: number, currency: string) => `${currency === "INR" ? "₹" : currency} ${(cents / 100).toLocaleString()}`;
-
   const columns: Column<SubscriptionRow>[] = [
     {
       header: "Organizer",
@@ -98,12 +96,13 @@ export default function AdminSubscriptionsPage() {
         </div>
       ),
     },
+    {header:"Tournament",render:r=>r.tournament?.name??"Legacy / unlinked"},
     {
       header: "Plan",
       render: (r) => (
         <div>
-          <div>{r.plan?.name ?? "—"}</div>
-          {r.plan && <div className="text-xs text-[var(--color-muted)]">{formatPrice(r.plan.price_cents, r.plan.currency)} / {r.plan.duration}</div>}
+          <div>{r.plan_name_snapshot??r.plan?.name??"—"}</div>
+          <div className="text-xs text-[var(--color-muted)]">{r.price_cents_snapshot==null?"Legacy amount not recorded":money(r.price_cents_snapshot,r.currency_snapshot??"INR")} · {rentalDurations[r.duration_snapshot??r.plan?.duration??""]??"—"}</div>
         </div>
       ),
     },
@@ -111,23 +110,21 @@ export default function AdminSubscriptionsPage() {
       header: "Status",
       render: (r) => (
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[r.status]}`}>
-          {r.status.replace("_", " ")}
+          {rentalStatus(r.status,r.starts_at,r.ends_at??"")}
         </span>
       ),
     },
-    { header: "Started", render: (r) => new Date(r.starts_at).toLocaleDateString() },
-    { header: "Renews / Ends", render: (r) => (r.ends_at ? new Date(r.ends_at).toLocaleDateString() : "—") },
-    { header: "Auto-renew", render: (r) => (r.auto_renew ? "Yes" : "No") },
+    { header: "Started", render: (r) => dateTime(r.starts_at) },
+    { header: "Renews / Ends", render: (r) => dateTime(r.ends_at) },
+
     {
       header: "Actions",
       render: (r) => (
         <div className="flex flex-wrap gap-2 text-xs font-medium">
-          {r.status !== "active" && (
-            <button onClick={() => updateStatus(r, "active")} className="text-[var(--color-success)] hover:underline">Mark active</button>
-          )}
-          {r.status !== "cancelled" && (
-            <button onClick={() => updateStatus(r, "cancelled")} className="text-[var(--color-danger)] hover:underline">Cancel</button>
-          )}
+          {r.tournament_id&&["active","trialing","expired"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"extend")} className="text-[var(--color-primary-ink)] hover:underline">Extend</button>}
+          {["active","trialing"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"suspend")} className="text-[var(--color-warning)] hover:underline">Suspend</button>}
+          {r.status==="past_due"&&<button disabled={busy===r.id} onClick={()=>act(r,"resume")} className="text-[var(--color-success)] hover:underline">Resume</button>}
+          {["active","trialing","past_due"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"cancel")} className="text-[var(--color-danger)] hover:underline">Cancel</button>}
         </div>
       ),
     },
@@ -149,14 +146,14 @@ export default function AdminSubscriptionsPage() {
                 : "border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]"
             }`}
           >
-            {s ? s.replace("_", " ") : "All"}
+            {s==="trialing"?"Scheduled":s==="past_due"?"Suspended":s ? s.replace("_", " ") : "All"}
           </button>
         ))}
       </div>
 
       <AdminDataTable
-        title="Subscriptions"
-        description="Every organizer's plan and billing status across the platform."
+        title="Tournament rentals"
+        description="View rental contracts, dates, extensions, suspensions and expiry."
         columns={columns}
         rows={rows}
         isLoading={isLoading}

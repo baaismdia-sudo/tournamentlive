@@ -16,6 +16,7 @@ interface TournamentDetail {
   slug: string;
   description: string | null;
   logo_url: string | null;
+  rental_starts_at:string|null; rental_ends_at:string|null; subscription_id:string|null;
 }
 
 interface StaffAssignment {
@@ -145,7 +146,7 @@ export default function TournamentDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    supabase.from("tournaments").select("id, name, sport, status, slug, description, logo_url").eq("id", id).single().then(({ data, error: fetchError }) => {
+    supabase.from("tournaments").select("id, name, sport, status, slug, description, logo_url,rental_starts_at,rental_ends_at,subscription_id").eq("id", id).single().then(({ data, error: fetchError }) => {
       if (fetchError) setError(fetchError.message);
       else setTournament(data);
       setIsLoading(false);
@@ -168,6 +169,7 @@ export default function TournamentDetailPage() {
         </div>
       </div>
 
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4"><div><p className="font-semibold text-[var(--color-heading)]">Tournament rental</p><p className="text-xs text-[var(--color-muted)]">{tournament.rental_ends_at?new Date(tournament.rental_ends_at)<=new Date()?"Expired · public archive is read-only":`Access until ${new Date(tournament.rental_ends_at).toLocaleString("en-IN")}`:tournament.status==="active"?"Existing active tournament":"Draft preparation · verified rental required to go live"}</p></div><Link to={`/dashboard/subscription/enquire?tournament=${tournament.id}`} className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-on-primary)]">{tournament.subscription_id?"Renew rental":"Request rental"}</Link></section>
       {tournament.description && <p className="max-w-2xl text-sm text-[var(--color-text)]">{tournament.description}</p>}
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3 py-2.5">

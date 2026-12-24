@@ -1,157 +1,43 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Phone, ThumbsUp } from "lucide-react";
+import { MessageCircle, CheckCircle, Clock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 import { Drawer } from "../../features/admin/components/Drawer";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
-
-interface Enquiry {
-  id: string; organization_name: string; tournament_name: string | null; sport: string | null;
-  contact_name: string; contact_phone: string; contact_email: string; city: string | null; country: string | null;
-  expected_teams: number | null; expected_players: number | null; message: string | null;
-  status: "pending" | "contacted" | "payment_pending" | "approved" | "rejected" | "cancelled" | "activated" | "expired" | "declined";
-  created_at: string; rental_plans: { name: string } | null;
+import { TextField, TextAreaField, SelectField } from "../../features/admin/components/FormField";
+import { rentalBadge, rentalStages, rentalRef, rentalDurations, money, dateTime, localDateTime } from "../../lib/rentals";
+import { getErrorMessage } from "../../lib/errors";
+interface Enquiry {id:string;organizer_id:string;tournament_id:string|null;organization_name:string;tournament_name:string|null;sport:string|null;contact_name:string;contact_phone:string;contact_email:string;whatsapp_number:string|null;city:string|null;country:string|null;expected_teams:number|null;expected_players:number|null;message:string|null;status:string;created_at:string;quoted_plan_name:string|null;quoted_price_cents:number|null;quoted_currency:string|null;quoted_duration:string|null;quoted_custom_days:number|null;requested_start_at:string|null;agreed_start_at:string|null;agreed_amount_cents:number|null;contract_confirmed_at:string|null;contract_note:string|null;payment_verified_at:string|null;rejection_reason:string|null;activated_subscription_id:string|null;rental_plans:{name:string;price_cents:number;currency:string;duration:string}|null}
+const PAGE_SIZE=15;
+const open=["pending","contacted","payment_pending","approved"];
+const labels=[["","All"],["pending","New"],["contacted","Discussing"],["payment_pending","Awaiting payment"],["approved","Payment verified"],["activated","Confirmed"],["rejected","Declined"],["cancelled","Cancelled"]];
+export default function RentalEnquiriesPage(){
+ const [rows,setRows]=useState<Enquiry[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[search,setSearch]=useState(""),[filter,setFilter]=useState(""),[isLoading,setLoading]=useState(true),[error,setError]=useState(""),[success,setSuccess]=useState(""),[selected,setSelected]=useState<Enquiry|null>(null),[busy,setBusy]=useState(false),[form,setForm]=useState({amount:"",start:"",note:"",method:"UPI",ref:"",received:"",reason:"",tournament:""}),[tournaments,setTournaments]=useState<{id:string;name:string}[]>([]);
+ const fields="*,rental_plans(name,price_cents,currency,duration)";
+ async function load(){setLoading(true);setError("");let q=supabase.from("rental_enquiries").select(fields,{count:"exact"}).order("created_at",{ascending:false}).range((page-1)*PAGE_SIZE,page*PAGE_SIZE-1);if(filter)q=q.eq("status",filter);if(search.trim())q=q.ilike("organization_name",`%${search.trim()}%`);const {data,error,count}=await q;if(error)setError(error.message);else{setRows((data??[]) as unknown as Enquiry[]);setTotal(count??0);}setLoading(false);}
+ useEffect(()=>{void load();},[page,search,filter]);
+ const fill=(e:Enquiry)=>{setSelected(e);setForm({amount:String((e.agreed_amount_cents??e.quoted_price_cents??e.rental_plans?.price_cents??0)/100),start:localDateTime(e.agreed_start_at??e.requested_start_at??new Date().toISOString()),note:e.contract_note??"",method:(e.agreed_amount_cents??e.quoted_price_cents??e.rental_plans?.price_cents)===0?"Complimentary":"UPI",ref:"",received:String((e.agreed_amount_cents??0)/100),reason:"",tournament:e.tournament_id??""});};
+ const view=(e:Enquiry)=>{setError("");setSuccess("");fill(e);setTournaments([]);if(!e.tournament_id)void supabase.from("tournaments").select("id,name").eq("organizer_id",e.organizer_id).is("deleted_at",null).then(({data})=>setTournaments(data??[]));};
+ const update=(key:keyof typeof form,value:string)=>setForm(f=>({...f,[key]:value}));
+ async function action(rpc:string,args:Record<string,unknown>,msg:string){if(!selected||busy)return;setBusy(true);setError("");setSuccess("");try{const {error}=await supabase.rpc(rpc,{p_enquiry_id:selected.id,...args});if(error)throw error;const {data,error:e}=await supabase.from("rental_enquiries").select(fields).eq("id",selected.id).single();if(e)throw e;fill(data as unknown as Enquiry);setSuccess(msg);await load();}catch(e){setError(getErrorMessage(e));}finally{setBusy(false);}}
+ function phone(e:Enquiry){let p=(e.whatsapp_number||e.contact_phone).replace(/\D/g,"");if(p.length===10&&e.country==="India")p="91"+p;return p;}
+ const columns:Column<Enquiry>[]=[{header:"Organization",render:e=><button className="text-left font-medium text-[var(--color-heading)] hover:underline" onClick={()=>view(e)}>{e.organization_name}<span className="block text-[10px] text-[var(--color-muted)] font-mono">{rentalRef(e.id).slice(0,16)}…</span></button>},{header:"Tournament",render:e=>e.tournament_name??"Unlinked"},{header:"Plan",render:e=><div>{e.quoted_plan_name??e.rental_plans?.name??"—"}<p className="text-xs text-[var(--color-muted)]">{money(e.agreed_amount_cents??e.quoted_price_cents,e.quoted_currency??"INR")}</p></div>},{header:"Status",render:e=><span className={`rounded-full px-2 py-1 text-xs whitespace-nowrap ${rentalBadge(e.status)}`}>{rentalStages[e.status]??e.status}</span>},{header:"Received",render:e=>new Date(e.created_at).toLocaleDateString()},{header:"Actions",render:e=><button onClick={()=>view(e)} className="text-xs font-semibold text-[var(--color-primary-ink)] hover:underline">{open.includes(e.status)?"Review request":"View contract"}</button>}];
+ const quote=selected?.quoted_price_cents??selected?.rental_plans?.price_cents??0,currency=selected?.quoted_currency??selected?.rental_plans?.currency??"INR";
+ return <><title>Rental requests · Scorio Admin</title><div className="mb-4 flex flex-wrap gap-2">{labels.map(([id,label])=><button key={id} onClick={()=>{setFilter(id);setPage(1);}} className={`rounded-full border px-3 py-1.5 text-xs ${filter===id?"border-[var(--color-primary)] text-[var(--color-primary-ink)]":"border-[var(--color-border)] text-[var(--color-muted)]"}`}>{label}</button>)}</div>
+ <AdminDataTable title="Rental requests" description="Review WhatsApp contracts, verify manual payments, and activate or schedule tournament rentals." columns={columns} rows={rows} isLoading={isLoading} error={selected?null:error||null} search={search} onSearchChange={v=>{setSearch(v);setPage(1);}} page={page} totalPages={Math.max(1,Math.ceil(total/PAGE_SIZE))} onPageChange={setPage} emptyLabel="No rental requests found"/>
+ <Drawer open={!!selected} onClose={()=>{if(!busy)setSelected(null);}} title="Rental contract">{selected&&<div className="space-y-4 text-sm"><p className="break-all text-xs font-mono text-[var(--color-muted)]">{rentalRef(selected.id)}</p><span className={`inline-block rounded-full px-3 py-1 text-xs ${rentalBadge(selected.status)}`}>{rentalStages[selected.status]??selected.status}</span>
+ {error&&<p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}{success&&<p className="flex gap-1 text-sm text-[var(--color-success)]"><CheckCircle size={16}/>{success}</p>}
+ <section className="space-y-2 rounded-lg border border-[var(--color-border)] p-3"><Detail label="Organization" value={selected.organization_name}/><Detail label="Tournament" value={selected.tournament_name??"Not linked"}/><Detail label="Sport" value={selected.sport??"—"}/><Detail label="Contact" value={`${selected.contact_name} · ${selected.contact_phone} · ${selected.contact_email}`}/><Detail label="Plan" value={`${selected.quoted_plan_name??selected.rental_plans?.name??"—"} · ${rentalDurations[selected.quoted_duration??selected.rental_plans?.duration??""]??"—"}`}/><Detail label="Requested start" value={dateTime(selected.requested_start_at)}/><Detail label="Quoted price" value={money(quote,currency)}/>{selected.agreed_amount_cents!=null&&<Detail label="Agreed price" value={money(selected.agreed_amount_cents,currency)}/>}<Detail label="Expected teams / players" value={`${selected.expected_teams??"—"} / ${selected.expected_players??"—"}`}/>{selected.message&&<Detail label="Notes" value={selected.message}/>}
+ {phone(selected).length>=10&&<a target="_blank" rel="noreferrer" href={`https://wa.me/${phone(selected)}?text=${encodeURIComponent("Hello "+selected.contact_name+", regarding your Scorio rental "+rentalRef(selected.id))}`} className="flex items-center gap-1 rounded-lg bg-[#25D366] px-3 py-2 font-semibold text-black"><MessageCircle size={16}/> Discuss on WhatsApp</a>}</section>
+ {!selected.tournament_id&&open.includes(selected.status)&&<section className="space-y-2"><SelectField label="Link organizer tournament" value={form.tournament} onChange={v=>update("tournament",v)} options={[{value:"",label:"Select tournament"},...tournaments.map(t=>({value:t.id,label:t.name}))]}/><Action busy={busy} disabled={!form.tournament} onClick={()=>action("admin_link_rental_enquiry",{p_tournament_id:form.tournament},"Tournament linked.")}>Link tournament</Action></section>}
+ {selected.status==="pending"&&<Action busy={busy} onClick={()=>action("admin_contact_rental_enquiry",{},"Marked contacted.")}>Mark WhatsApp discussion started</Action>}
+ {["pending","contacted","payment_pending","approved"].includes(selected.status)&&!selected.payment_verified_at&&selected.tournament_id&&<section className="space-y-3 rounded-lg border border-[var(--color-border)] p-3"><h3 className="font-semibold text-[var(--color-heading)]">1. Confirm WhatsApp contract</h3><TextField label={`Agreed amount (${currency})`} type="number" value={form.amount} onChange={v=>update("amount",v)}/><TextField label="Rental activation date and time" type="datetime-local" value={form.start} onChange={v=>update("start",v)}/><TextAreaField label="Contract notes (optional)" value={form.note} onChange={v=>update("note",v)}/><p className="text-xs text-[var(--color-muted)]">Renewals start no earlier than the current paid period ends. Confirm only after agreement on WhatsApp.</p><Action busy={busy} disabled={form.amount.trim()===""||!Number.isFinite(Number(form.amount))||Number(form.amount)<0||Math.round(Number(form.amount)*100)>quote||!form.start} onClick={()=>action("admin_confirm_rental_quote",{p_amount_cents:Math.round(Number(form.amount)*100),p_start_at:new Date(form.start).toISOString(),p_note:form.note},"Contract confirmed; awaiting payment.")}>Confirm contract & price</Action></section>}
+ {selected.status==="payment_pending"&&selected.contract_confirmed_at&&<section className="space-y-3 rounded-lg border border-[var(--color-border)] p-3"><h3 className="font-semibold text-[var(--color-heading)]">2. Verify received payment</h3><p className="text-xs text-[var(--color-muted)]">Record actual payment received externally. No payment is charged by Scorio.</p><TextField label={`Received amount (${currency})`} type="number" value={form.received} onChange={v=>update("received",v)}/><SelectField label="Method" value={form.method} onChange={v=>update("method",v)} options={["UPI","Bank transfer","Cash","Other","Complimentary"].map(m=>({value:m,label:m}))}/>{form.method!=="Complimentary"&&<TextField label="Payment / receipt reference" value={form.ref} onChange={v=>update("ref",v)}/>}<Action busy={busy} disabled={form.received.trim()===""||Math.round(Number(form.received)*100)!==selected.agreed_amount_cents||(form.method!=="Complimentary"&&!form.ref.trim())} onClick={()=>{if(window.confirm("Confirm that this exact payment was received and verified?"))void action("admin_verify_rental_payment",{p_amount_cents:Math.round(Number(form.received)*100),p_method:form.method,p_reference:form.ref},"Payment verified.");}}>Verify payment</Action></section>}
+ {selected.status==="approved"&&selected.payment_verified_at&&<section className="space-y-2 rounded-lg border border-[var(--color-border)] p-3"><h3 className="font-semibold text-[var(--color-heading)]">3. Activate or schedule rental</h3><Detail label="Verified" value={dateTime(selected.payment_verified_at)}/><Detail label="Agreed start" value={dateTime(selected.agreed_start_at)}/><Action busy={busy} onClick={()=>action("admin_activate_rental_enquiry",{},"Rental confirmed. The invoice and access dates were generated.")}>Activate / schedule</Action></section>}
+ {selected.status==="activated"&&<p className="flex items-center gap-2 text-[var(--color-success)]"><CheckCircle size={17}/> Contract confirmed — see Subscriptions for dates and lifecycle.</p>}
+ {selected.rejection_reason&&<Detail label="Rejection reason" value={selected.rejection_reason}/>}
+ {open.includes(selected.status)&&!selected.payment_verified_at&&<section className="space-y-2 border-t border-[var(--color-border)] pt-3"><TextAreaField label="Decline reason" value={form.reason} onChange={v=>update("reason",v)}/><button disabled={busy||!form.reason.trim()} onClick={()=>action("admin_reject_enquiry",{p_reason:form.reason},"Request declined.")} className="text-sm text-[var(--color-danger)] disabled:opacity-50">Decline unpaid request</button></section>}
+ </div>}</Drawer></>;
 }
-
-const PAGE_SIZE = 15;
-const STATUS_COLOR: Record<string, string> = {
-  pending: "bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] text-[var(--color-warning)]",
-  contacted: "bg-[color:color-mix(in_srgb,var(--color-info)_10%,transparent)] text-[var(--color-info)]",
-  payment_pending: "bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] text-[var(--color-warning)]",
-  approved: "bg-[color:color-mix(in_srgb,var(--color-accent)_10%,transparent)] text-[var(--color-accent)]",
-  activated: "bg-[color:color-mix(in_srgb,var(--color-success)_10%,transparent)] text-[var(--color-success)]",
-  rejected: "bg-[color:color-mix(in_srgb,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]",
-  declined: "bg-[color:color-mix(in_srgb,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]",
-  cancelled: "bg-[color:color-mix(in_srgb,var(--color-muted)_10%,transparent)] text-[var(--color-muted)]",
-  expired: "bg-[color:color-mix(in_srgb,var(--color-muted)_10%,transparent)] text-[var(--color-muted)]",
-};
-
-export default function RentalEnquiriesPage() {
-  const [rows, setRows] = useState<Enquiry[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Enquiry | null>(null);
-
-  const load = async () => {
-    setIsLoading(true);
-    const from = (page - 1) * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
-    let query = supabase.from("rental_enquiries").select("*, rental_plans(name)", { count: "exact" }).order("created_at", { ascending: false }).range(from, to);
-    if (search) query = query.ilike("organization_name", `%${search}%`);
-    const { data, error: fetchError, count } = await query;
-    if (fetchError) setError(fetchError.message);
-    else {
-      setRows((data ?? []) as unknown as Enquiry[]);
-      setTotal(count ?? 0);
-    }
-    setIsLoading(false);
-  };
-
-  useEffect(() => { load(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search]);
-
-  const approve = async (e: Enquiry) => {
-    setBusyId(e.id);
-    await supabase.rpc("admin_approve_enquiry", { p_enquiry_id: e.id });
-    await load();
-    setBusyId(null);
-  };
-
-  const activate = async (e: Enquiry) => {
-    setBusyId(e.id);
-    try {
-      const { error: rpcError } = await supabase.rpc("admin_activate_rental_enquiry", { p_enquiry_id: e.id });
-      if (rpcError) throw rpcError;
-      await load();
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const reject = async (e: Enquiry) => {
-    const reason = window.prompt("Reason for rejection (shown to the organizer):");
-    if (reason === null) return;
-    setBusyId(e.id);
-    await supabase.rpc("admin_reject_enquiry", { p_enquiry_id: e.id, p_reason: reason });
-    await load();
-    setBusyId(null);
-  };
-
-  const columns: Column<Enquiry>[] = [
-    { header: "Organization", render: (e) => <button onClick={() => setSelected(e)} className="font-medium text-[var(--color-heading)] hover:text-[var(--color-primary-ink)]">{e.organization_name}</button> },
-    { header: "Tournament", render: (e) => e.tournament_name ?? "—" },
-    { header: "Plan", render: (e) => e.rental_plans?.name ?? "—" },
-    { header: "Contact", render: (e) => <a href={`tel:${e.contact_phone}`} className="flex items-center gap-1 text-[var(--color-primary-ink)] hover:underline"><Phone size={12} /> {e.contact_phone}</a> },
-    { header: "Status", render: (e) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_COLOR[e.status]}`}>{e.status.replace("_", " ")}</span> },
-    { header: "Received", render: (e) => new Date(e.created_at).toLocaleDateString() },
-    {
-      header: "Actions",
-      render: (e) => {
-        if (e.status === "pending" || e.status === "contacted") {
-          return (
-            <div className="flex items-center gap-3">
-              <button onClick={() => approve(e)} disabled={busyId === e.id} className="flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:underline disabled:opacity-50">
-                {busyId === e.id ? <ButtonSpinner /> : <ThumbsUp size={13} />} Approve
-              </button>
-              <button onClick={() => activate(e)} disabled={busyId === e.id} className="flex items-center gap-1 text-xs font-medium text-[var(--color-success)] hover:underline disabled:opacity-50">
-                <CheckCircle size={13} /> Activate
-              </button>
-              <button onClick={() => reject(e)} className="flex items-center gap-1 text-xs font-medium text-[var(--color-danger)] hover:underline">
-                <XCircle size={13} /> Reject
-              </button>
-            </div>
-          );
-        }
-        if (e.status === "approved") {
-          return (
-            <button onClick={() => activate(e)} disabled={busyId === e.id} className="flex items-center gap-1 text-xs font-medium text-[var(--color-success)] hover:underline disabled:opacity-50">
-              {busyId === e.id ? <ButtonSpinner /> : <CheckCircle size={13} />} Activate
-            </button>
-          );
-        }
-        return <span className="text-xs text-[var(--color-muted)]">—</span>;
-      },
-    },
-  ];
-
-  return (
-    <>
-      <title>Rental Enquiries · Scorio Admin</title>
-      <AdminDataTable
-        title="Rental Enquiries"
-        description="WhatsApp rental requests from organizers. Approve to acknowledge, Activate once payment is confirmed."
-        columns={columns} rows={rows} isLoading={isLoading} error={error} search={search}
-        onSearchChange={(v) => { setPage(1); setSearch(v); }} page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage}
-        emptyLabel="No enquiries yet"
-      />
-
-      <Drawer open={Boolean(selected)} onClose={() => setSelected(null)} title="Enquiry details">
-        {selected && (
-          <div className="space-y-3 text-sm">
-            <DetailRow label="Organization" value={selected.organization_name} />
-            <DetailRow label="Tournament" value={selected.tournament_name ?? "—"} />
-            <DetailRow label="Sport" value={selected.sport ?? "—"} />
-            <DetailRow label="Location" value={[selected.city, selected.country].filter(Boolean).join(", ") || "—"} />
-            <DetailRow label="Contact" value={`${selected.contact_name} · ${selected.contact_phone} · ${selected.contact_email}`} />
-            <DetailRow label="Expected teams / players" value={`${selected.expected_teams ?? "—"} / ${selected.expected_players ?? "—"}`} />
-            <DetailRow label="Plan" value={selected.rental_plans?.name ?? "—"} />
-            {selected.message && <DetailRow label="Notes" value={selected.message} />}
-          </div>
-        )}
-      </Drawer>
-    </>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border-b border-[var(--color-border)] pb-2">
-      <p className="text-xs text-[var(--color-muted)]">{label}</p>
-      <p className="text-[var(--color-text)]">{value}</p>
-    </div>
-  );
-}
+function Detail({label,value}:{label:string;value:string}){return <div className="grid gap-1"><p className="text-xs text-[var(--color-muted)]">{label}</p><p className="break-words text-[var(--color-text)]">{value}</p></div>;}
+function Action({busy,disabled=false,onClick,children}:{busy:boolean;disabled?:boolean;onClick:()=>void;children:React.ReactNode}){return <button disabled={busy||disabled} onClick={onClick} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50">{busy?<ButtonSpinner/>:<Clock size={14}/>} {children}</button>;}
