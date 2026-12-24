@@ -8,7 +8,7 @@ import { getSportConfig } from "../../features/live/data/sportEventConfigs";
 
 interface LeaderRow { player_id: string; full_name: string; total: number }
 
-const LEADERBOARDS_BY_SPORT: Record<string, { statKey: string; label: string }[]> = {
+export const LEADERBOARDS_BY_SPORT: Record<string, { statKey: string; label: string }[]> = {
   football: [{ statKey: "goals", label: "Top Scorers" }, { statKey: "assists", label: "Top Assists" }],
   cricket: [{ statKey: "runs", label: "Highest Run Scorers" }, { statKey: "wickets_taken", label: "Best Bowlers" }],
   volleyball: [{ statKey: "points", label: "Top Point Scorers" }],

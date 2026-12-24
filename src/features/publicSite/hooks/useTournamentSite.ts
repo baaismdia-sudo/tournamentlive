@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import type { DesignOptions } from "../design";
 import { supabase } from "../../../lib/supabaseClient";
 
 export interface SiteTournament {
@@ -24,6 +25,7 @@ export interface SiteTheme {
   font_body: string;
   dark_mode_enabled: boolean;
   layout_variant: string;
+  design_options?: DesignOptions;
   theme_mode?: "light" | "dark" | "auto";
 }
 
