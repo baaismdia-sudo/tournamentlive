@@ -14,15 +14,15 @@ export function useMatchClock(liveScore: LiveScoreRow | null) {
   const [displaySeconds, setDisplaySeconds] = useState(0);
 
   useEffect(() => {
-    if (!liveScore) return;
+    if (!liveScore) { setDisplaySeconds(0); return; }
 
     const compute = () => {
       if (liveScore.clock_status === "running" && liveScore.clock_started_at) {
         const startedAt = new Date(liveScore.clock_started_at).getTime();
-        const elapsedSinceStart = Math.floor((Date.now() - startedAt) / 1000);
-        setDisplaySeconds(liveScore.clock_elapsed_seconds + elapsedSinceStart);
+        const elapsedSinceStart = Number.isFinite(startedAt) ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
+        setDisplaySeconds(Math.max(0, (liveScore.clock_elapsed_seconds ?? 0) + elapsedSinceStart));
       } else {
-        setDisplaySeconds(liveScore.clock_elapsed_seconds);
+        setDisplaySeconds(Math.max(0, liveScore.clock_elapsed_seconds ?? 0));
       }
     };
 

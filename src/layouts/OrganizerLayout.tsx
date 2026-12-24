@@ -61,10 +61,9 @@ export default function OrganizerLayout() {
             <button onClick={toggleTheme} aria-label="Toggle theme" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <button aria-label="Notifications" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
+            <Link to="/dashboard/notifications" aria-label="Notifications" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Bell size={18} />
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--color-danger)]" />
-            </button>
+            </Link>
             <Link to="/account/profile" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-secondary)]">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--color-primary)_10%,transparent)] text-sm font-semibold text-[var(--color-primary-ink)]">
                 {profile?.full_name?.charAt(0).toUpperCase() ?? "O"}

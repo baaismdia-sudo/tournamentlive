@@ -50,6 +50,7 @@ OK 0049_security_scoring_rental_hotfix.sql
 OK 0050_player_contact_privacy.sql
 OK 0051_score_undo_and_rental_guard.sql
 OK 0052_organizer_permissions_and_website_save.sql
+OK 0053_lock_stat_mappings.sql
 Seed loaded
 PASS anonymous is_super_admin is false
 PASS anonymous rental RPC denied permission denied for function admin_activate_rental_enquiry
@@ -88,3 +89,5 @@ PASS duplicate slug cannot create partial records duplicate key value violates u
 PASS expired rental cannot edit site Not authorized to edit this tournament website
 PASS expired rental cannot score
 PASS expired rental blocks assigned scorekeeper
+PASS scorekeeper cannot insert a new stat mapping new row violates row-level security policy for table "event_stat_mappings"
+PASS public stat mapping reference remains readable

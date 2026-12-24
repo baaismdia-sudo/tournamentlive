@@ -95,7 +95,7 @@ export function Timeline({
                 </p>
                 <p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{new Date(event.created_at).toLocaleTimeString()}</p>
               </div>
-              <div className="flex shrink-0 gap-3">
+              {(onUndo || onChanged) && <div className="flex shrink-0 gap-3">
                 <button onClick={() => startEdit(event)} className="text-xs font-medium text-[var(--color-primary-ink)] hover:underline">
                   Edit
                 </button>
@@ -104,7 +104,7 @@ export function Timeline({
                     Undo
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
           )}
         </li>

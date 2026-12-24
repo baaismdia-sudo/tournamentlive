@@ -9,6 +9,7 @@ export function Scoreboard({
   match: MatchRow; liveScore: LiveScoreRow | null; homeTeam: TeamInfo | null; awayTeam: TeamInfo | null;
 }) {
   const clock = useMatchClock(liveScore);
+  const staleClock = clock.displaySeconds > 24 * 60 * 60;
   const isLive = match.status === "live" || match.status === "half_time" || match.status === "extra_time";
 
   return (
@@ -16,8 +17,8 @@ export function Scoreboard({
       {isLive && (
         <div className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold text-[var(--color-danger)]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--color-danger)]" />
-          LIVE · {clock.formatted}
-          {clock.addedTimeFormatted && <span className="text-[var(--color-warning)]">{clock.addedTimeFormatted}</span>}
+          LIVE · {staleClock ? "Clock unavailable" : clock.formatted}
+          {!staleClock && clock.addedTimeFormatted && <span className="text-[var(--color-warning)]">{clock.addedTimeFormatted}</span>}
         </div>
       )}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4">
