@@ -216,7 +216,7 @@ export default function TournamentWizardPage() {
               domains can be connected after publishing from Custom Domain in the sidebar.
             </p>
             <SelectField
-              label="Rental plan"
+              label="Preferred rental plan (optional)"
               value={form.rentalPlanId}
               onChange={(v) => update("rentalPlanId", v)}
               options={[{ value: "", label: "Select a plan" }, ...plans.map((p) => ({ value: p.id, label: `${p.name} (${p.duration.replace("_", " ")})` }))]}
@@ -234,7 +234,7 @@ export default function TournamentWizardPage() {
             <ReviewRow label="Public website" value={form.isPublic ? "Yes" : "No"} />
             <ReviewRow label="Public URL" value={form.subdomain ? getTournamentUrl(form.subdomain) : "—"} />
             <p className="pt-2 text-xs text-[var(--color-muted)]">
-              Your tournament is created as a draft. Publish it from My Tournaments once you've added teams and fixtures.
+              Your tournament is created as a private draft. Prepare teams and fixtures, then request and verify a rental before publication.
             </p>
           </div>
         )}

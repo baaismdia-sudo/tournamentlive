@@ -91,3 +91,20 @@
 .sp-countdown > div > div {min-width:45px;padding:6px 9px;}
 .sp-home .rounded-card {border-radius:var(--sp-radius);}
 .sp-home a:focus-visible,.scorio-public a:focus-visible,.scorio-public button:focus-visible {outline:2px solid var(--color-primary-ink);outline-offset:3px;}
+/* Tournament-site page structure; independent of the platform UI. */
+.scorio-public[data-width="wide"] .sp-shell {max-width:1480px;}
+.sp-home[data-layout="compact"] {gap:24px;}
+.sp-home[data-layout="compact"] .sp-hero {min-height:240px;}
+.sp-home[data-layout="editorial"] .sp-section-head {border-bottom:1px solid var(--color-border);padding-bottom:12px;}
+.sp-home[data-layout="matchday"] {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;}
+.sp-home[data-layout="matchday"]>.sp-section {grid-column:1/-1;min-width:0;}
+@container (min-width:900px){.sp-home[data-layout="matchday"]>.sp-section[data-pair="true"]{grid-column:span 1;}}
+.sp-home[data-layout="matchday"]>.sp-section:has(.sp-two) .sp-two {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));}
+.sp-archive-notice{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:22px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--sp-radius);color:var(--color-text);}
+.sp-archive-notice svg{color:var(--color-muted);flex-shrink:0}.sp-archive-notice strong{display:block;color:var(--color-heading);font-size:13px}.sp-archive-notice span{display:block;color:var(--color-muted);font-size:12px}
+.sp-footer-grid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));gap:28px;padding-bottom:26px}
+.sp-footer-grid h3{font-weight:700;color:var(--color-heading);margin-bottom:12px;font-size:13px}.sp-footer-grid a{display:block;font-size:13px;color:var(--color-muted);margin-top:8px}.sp-footer-grid a:hover,.sp-footer-bottom a:hover{color:var(--color-primary-ink)}
+.sp-footer-brand{min-width:0;display:grid;align-content:start;gap:10px;overflow-wrap:anywhere}
+.sp-footer-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:20px;color:var(--color-muted);font-size:12px}
+.sp-content>div:not(.sp-home)>.font-heading{letter-spacing:-.02em;}
+@media(max-width:640px){.sp-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.sp-footer-brand{grid-column:1/-1}}

@@ -18,6 +18,7 @@ create function storage.foldername(text) returns text[] language sql immutable a
 create publication supabase_realtime;
 grant usage on schema auth,storage to anon,authenticated;`);
 for(const f of fs.readdirSync(dir+'/supabase/migrations').sort()) {
+  if(f.includes('rental_lifecycle_cron')) { console.log('SKIP cron extension (PGlite), lifecycle function tested directly'); continue; }
   try {await e(fs.readFileSync(dir+'/supabase/migrations/'+f,'utf8')); console.log('OK',f);}
   catch(err){console.log('FAIL',f,err.message);process.exit(1);}
 }
@@ -72,9 +73,14 @@ insert into rental_enquiries(id,organizer_id,rental_plan_id,tournament_id,organi
 await setUser(1);
 await deny('fabricated active subscription denied',`insert into subscriptions(organizer_id,plan_id,status,ends_at) values (${uid(1)},${uid(50)},'active',now()+interval '1 year')`);
 await setUser(3);
-await e(`select public.admin_activate_rental_enquiry(${uid(51)})`);
+await deny('activation without verified payment denied',`select public.admin_activate_rental_enquiry(${uid(51)})`);
+await e(`select public.admin_confirm_rental_quote(${uid(51)},900,now(), 'WhatsApp agreement')`);
+await deny('wrong payment amount denied',`select public.admin_verify_rental_payment(${uid(51)},100,'UPI','RENT-TEST-1')`);
+await e(`select public.admin_verify_rental_payment(${uid(51)},900,'UPI','RENT-TEST-1'); select public.admin_activate_rental_enquiry(${uid(51)})`);
 await check('three-month rental duration correct',`select ends_at=starts_at+interval '3 months' from subscriptions where plan_id=${uid(50)}`);
-await deny('duplicate activation denied',`select public.admin_activate_rental_enquiry(${uid(51)})`);
+await e(`select public.admin_activate_rental_enquiry(${uid(51)})`);
+await check('repeat activation is idempotent',`select count(*)=1 from subscriptions where rental_enquiry_id=${uid(51)}`);
+await check('agreed price, payment and invoice reconcile',`select i.total_cents=900 and i.discount_cents=100 and p.amount_cents=900 from invoices i join payments p on i.payment_id=p.id join subscriptions s on s.id=i.subscription_id where s.rental_enquiry_id=${uid(51)}`);
 await e('reset role');
 await e(`insert into player_private_contacts(player_id,email) values (${uid(30)},'private@example.test');`);
 await setUser(null,'anon');
@@ -113,6 +119,28 @@ const createdId=created.rows[0].id;
 await check('wizard persists draft and location',`select t.status='draft' and s.city='Kochi' and s.requested_format='league' from tournaments t join tournament_settings s on s.tournament_id=t.id where t.id='${createdId}'`);
 await check('wizard creates public URL config',`select subdomain='wizard-test' from domains where tournament_id='${createdId}'`);
 await deny('duplicate slug cannot create partial records',`select create_tournament_with_settings('${payload}'::jsonb)`);
+await deny('unpaid draft cannot publish an archive',`update tournaments set status='archived' where id='${createdId}'`);
+await e(`insert into rental_enquiries(id,organizer_id,rental_plan_id,tournament_id,organization_name,contact_name,contact_phone,contact_email,status,quoted_price_cents,requested_start_at) values (${uid(52)},${uid(1)},${uid(50)},'${createdId}','Test','Test','123','test@example.test','activated',1,now()+interval '1 day')`);
+await check('organizer request snapshots price and resets forged status',`select status='pending' and quoted_price_cents=1000 from rental_enquiries where id=${uid(52)}`);
+await deny('only one open request per tournament',`insert into rental_enquiries(organizer_id,rental_plan_id,tournament_id,organization_name,contact_name,contact_phone,contact_email) values (${uid(1)},${uid(50)},'${createdId}','Test','Test','123','test@example.test')`);
+await deny('organizer cannot approve own payment',`select public.admin_confirm_rental_quote(${uid(52)},1000,now(),null)`);
+await setUser(3);
+await e(`select public.admin_confirm_rental_quote(${uid(52)},1000,now()+interval '1 day',null);select public.admin_verify_rental_payment(${uid(52)},1000,'UPI','RENT-TEST-2');select public.admin_activate_rental_enquiry(${uid(52)})`);
+await check('future rental remains scheduled',`select s.status='trialing' and t.status='pending_payment' from subscriptions s join tournaments t on t.id=s.tournament_id where s.rental_enquiry_id=${uid(52)}`);
+await setUser(null,'anon');
+await check('scheduled site is not publicly visible',`select count(*)=0 from tournaments where id='${createdId}'`);
+await e('reset role');
+await e(`update subscriptions set starts_at=now()-interval '1 minute',ends_at=now()+interval '1 day' where rental_enquiry_id=${uid(52)};select process_rental_lifecycle()`);
+await setUser(null,'anon');
+await check('scheduled site activates and is public',`select status='active' from tournaments where id='${createdId}'`);
+await e('reset role');
+await e(`update subscriptions set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where rental_enquiry_id=${uid(52)};update tournaments set rental_starts_at=now()-interval '2 days',rental_ends_at=now()-interval '1 day' where id='${createdId}';select process_rental_lifecycle();select process_rental_lifecycle()`);
+await setUser(null,'anon');
+await check('expired site remains public read-only archive',`select status='archived' from tournaments where id='${createdId}'`);
+await setUser(1);
+await deny('archive cannot be republished by organizer',`update tournaments set status='active' where id='${createdId}'`);
+await check('archive is read-only',`select not public.can_modify_tournament('${createdId}')`);
+
 await e('reset role');
 await e(`update tournaments set rental_ends_at=now()-interval '1 day' where id=${uid(10)};`);
 await setUser(1);

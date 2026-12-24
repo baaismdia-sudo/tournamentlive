@@ -4,13 +4,13 @@ import { useMatchClock } from "../hooks/useMatchClock";
 interface TeamInfo { name: string; logo_url: string | null }
 
 export function Scoreboard({
-  match, liveScore, homeTeam, awayTeam,
+  match, liveScore, homeTeam, awayTeam, archived=false,
 }: {
-  match: MatchRow; liveScore: LiveScoreRow | null; homeTeam: TeamInfo | null; awayTeam: TeamInfo | null;
+  archived?:boolean; match: MatchRow; liveScore: LiveScoreRow | null; homeTeam: TeamInfo | null; awayTeam: TeamInfo | null;
 }) {
-  const clock = useMatchClock(liveScore);
+  const clock = useMatchClock(archived?null:liveScore);
   const staleClock = clock.displaySeconds > 24 * 60 * 60;
-  const isLive = match.status === "live" || match.status === "half_time" || match.status === "extra_time";
+  const isLive = !archived && ["live","half_time","extra_time","penalty_shootout","warm_up"].includes(match.status);
 
   return (
     <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
@@ -27,7 +27,7 @@ export function Scoreboard({
           <p className="whitespace-nowrap text-3xl font-bold text-[var(--color-heading)] sm:text-5xl">
             {liveScore?.home_score ?? match.home_score} – {liveScore?.away_score ?? match.away_score}
           </p>
-          <p className="mt-1.5 text-xs capitalize text-[var(--color-muted)]">{liveScore?.period ?? match.status.replace("_", " ")}</p>
+          <p className="mt-1.5 text-xs capitalize text-[var(--color-muted)]">{archived?"Recorded score":liveScore?.period ?? match.status.replace("_", " ")}</p>
         </div>
         <TeamBlock team={awayTeam} align="right" />
       </div>

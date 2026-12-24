@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, Trophy, Radio, Users, Shield, ChevronRight, Image as ImageIcon, Newspaper, ChartNoAxesColumn, Flag } from "lucide-react";
 import type { SiteTournament, SiteSettingsRow, SiteTheme } from "../hooks/useTournamentSite";
-import { getDesign, resolveSections, safeImageUrl } from "../design";
+import { getDesign, resolveSections, safeImageUrl, isTournamentArchive } from "../design";
 import { CountdownTimer } from "./CountdownTimer";
 import { MatchCard } from "./MatchCard";
 import { TeamCard } from "./TeamCard";
@@ -22,6 +22,8 @@ type Settings = Pick<SiteSettingsRow,"site_title"|"tagline"|"show_sponsors"|"sho
 export function PremiumHome({tournament,theme,settings,data,preview=false}: {tournament: SiteTournament;theme: SiteTheme|null;settings: Settings|null;data:HomeData;preview?:boolean}) {
   const slug = tournament.slug, base = `/tournament/${slug}`, name = settings?.site_title || tournament.name;
   const design = getDesign(theme);
+  const archived=!preview&&isTournamentArchive(tournament);
+  if(archived)data={...data,liveMatches:data.liveMatches.map(m=>({...m,status:"archived"})),streams:[]};
   const cover = design.banner_url || safeImageUrl(tournament.cover_image_url);
   const visible = resolveSections(settings?.homepage_sections).filter(s=>s.visible);
   const featured = data.liveMatches[0] ?? data.upcomingMatches[0] ?? data.results[0];
@@ -38,15 +40,15 @@ export function PremiumHome({tournament,theme,settings,data,preview=false}: {tou
           <div className="sp-kicker"><span className="sp-dot"/>{tournament.sport || "Tournament"}{tournament.season&&<span> / {tournament.season}</span>}</div>
           <h1>{name}</h1>
           {(settings?.tagline||tournament.description)&&<p>{settings?.tagline || tournament.description}</p>}
-          {tournament.starts_at&&new Date(tournament.starts_at)>new Date()&&<div className="sp-countdown"><CountdownTimer target={tournament.starts_at}/></div>}
-          <div className="sp-actions"><Link to={link("fixtures")} className="sp-action-primary">Fixtures <ArrowUpRight size={16}/></Link><Link to={link("live")} className="sp-action-secondary"><Radio size={16}/> Live scores</Link></div>
+          {!archived&&tournament.starts_at&&new Date(tournament.starts_at)>new Date()&&<div className="sp-countdown"><CountdownTimer target={tournament.starts_at}/></div>}
+          <div className="sp-actions"><Link to={link("fixtures")} className="sp-action-primary">Fixtures <ArrowUpRight size={16}/></Link><Link to={link("live")} className="sp-action-secondary"><Radio size={16}/> {archived?"Score archive":"Live scores"}</Link></div>
         </div>
         <aside className="sp-feature">
-          {featured ? <><div className="sp-feature-top"><span>{data.liveMatches.length?<><span className="sp-live-dot"/> LIVE NOW</>:data.upcomingMatches.length?"NEXT MATCH":"LATEST RESULT"}</span><Trophy size={16}/></div><MatchCard match={featured}/></> : <div className="sp-feature-empty"><div className="sp-emblem">{tournament.logo_url?<img src={tournament.logo_url} alt=""/>:<Trophy size={41}/>}</div><strong>{name}</strong><span>{tournament.season || tournament.sport}</span><Link to={link("teams")}>Explore teams <ArrowUpRight size={15}/></Link></div>}
+          {featured ? <><div className="sp-feature-top"><span>{data.liveMatches.length?(archived?"LAST RECORDED SCORE":<><span className="sp-live-dot"/> LIVE NOW</>):data.upcomingMatches.length?"NEXT MATCH":"LATEST RESULT"}</span><Trophy size={16}/></div><MatchCard match={featured}/></> : <div className="sp-feature-empty"><div className="sp-emblem">{tournament.logo_url?<img src={tournament.logo_url} alt=""/>:<Trophy size={41}/>}</div><strong>{name}</strong><span>{tournament.season || tournament.sport}</span><Link to={link("teams")}>Explore teams <ArrowUpRight size={15}/></Link></div>}
         </aside>
       </section>;
-      case "quick_stats": return <section className="sp-overview">{[{label:"Teams",value:data.stats.teams,icon:Users,path:"teams"},{label:"Matches",value:data.stats.matches,icon:CalendarDays,path:"fixtures"},{label:"Live now",value:data.liveMatches.length,icon:Radio,path:"live"},{label:"Sponsors",value:data.sponsors.length,icon:Shield,path:"sponsors"}].filter(v=>v.path!=="sponsors"||settings?.show_sponsors!==false).map(({label,value,icon:Icon,path})=><Link key={label} to={link(path)}><span className="sp-stat-icon"><Icon size={19}/></span><div><strong>{value??"—"}</strong><span>{label}</span></div><ChevronRight className="sp-stat-arrow" size={15}/></Link>)}</section>;
-      case "live_matches": return matches(data.liveMatches,"Live scores","live");
+      case "quick_stats": return <section className="sp-overview">{[{label:"Teams",value:data.stats.teams,icon:Users,path:"teams"},{label:"Matches",value:data.stats.matches,icon:CalendarDays,path:"fixtures"},{label:archived?"Last recorded":"Live now",value:data.liveMatches.length,icon:Radio,path:"live"},{label:"Sponsors",value:data.sponsors.length,icon:Shield,path:"sponsors"}].filter(v=>v.path!=="sponsors"||settings?.show_sponsors!==false).map(({label,value,icon:Icon,path})=><Link key={label} to={link(path)}><span className="sp-stat-icon"><Icon size={19}/></span><div><strong>{value??"—"}</strong><span>{label}</span></div><ChevronRight className="sp-stat-arrow" size={15}/></Link>)}</section>;
+      case "live_matches": return matches(data.liveMatches,archived?"Last recorded scores":"Live scores","live");
       case "upcoming_matches": return matches(data.upcomingMatches,"Upcoming fixtures","fixtures",true);
       case "latest_results": return matches(data.results,"Latest results","results");
       case "standings": return data.standings.length>0?<section>{heading("Standings","points-table",<ChartNoAxesColumn size={21}/>)}<div className="sp-table-wrap"><table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th></tr></thead><tbody>{data.standings.map(r=><tr key={r.id}><td>{r.rank??"—"}</td><td><span className="sp-table-team">{r.teams?.logo_url&&<img src={r.teams.logo_url} alt=""/>}{r.teams?.name??"—"}</span>{r.groups?.name&&<small>{r.groups.name}</small>}</td><td>{r.played}</td><td>{r.won}</td><td>{r.lost}</td><td><b>{r.points}</b></td></tr>)}</tbody></table></div></section>:null;
@@ -61,5 +63,9 @@ export function PremiumHome({tournament,theme,settings,data,preview=false}: {tou
       default:return null;
     }
   }
-  return <div className="sp-home" data-preset={design.preset} data-card-style={design.card_style} data-preview={preview?"true":undefined}>{visible.map(s=><div className="sp-section" key={s.key}>{section(s.key)}</div>)}</div>;
+  const rendered=visible.map(s=>({key:s.key,content:section(s.key)})).filter(s=>s.content!==null);
+  const pairs=new Set<string>();
+  const pairable=new Set(["live_matches:upcoming_matches","upcoming_matches:standings","standings:latest_results"]);
+  for(let i=0;i<rendered.length-1;i++){if(pairable.has(rendered[i].key+":"+rendered[i+1].key)){pairs.add(rendered[i].key);pairs.add(rendered[i+1].key);i++;}}
+  return <div className="sp-home" data-preset={design.preset} data-layout={design.page_layout} data-card-style={design.card_style} data-preview={preview?"true":undefined}>{rendered.map(s=><div className="sp-section" key={s.key} data-section={s.key} data-pair={pairs.has(s.key)}>{s.content}</div>)}</div>;
 }

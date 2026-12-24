@@ -1,3 +1,4 @@
+import { rentalDurations, money } from "../../lib/rentals";
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -12,6 +13,7 @@ interface RentalPlan {
   slug: string;
   duration: string;
   price_cents: number;
+  custom_duration_days:number|null;
   currency: string;
   features: string[];
   max_teams: number | null;
@@ -19,13 +21,14 @@ interface RentalPlan {
   sort_order: number;
 }
 
-const DURATIONS = ["1_day", "3_day", "1_week", "2_week", "1_month", "unlimited"];
+const DURATIONS = Object.keys(rentalDurations);
 
 const emptyForm = {
   name: "",
   slug: "",
   duration: "1_day",
   price_cents: 0,
+  custom_duration_days: "",
   currency: "INR",
   features: "",
   max_teams: "",
@@ -54,6 +57,7 @@ export default function RentalPlansPage() {
       slug: plan.slug,
       duration: plan.duration,
       price_cents: plan.price_cents,
+      custom_duration_days: plan.custom_duration_days?.toString()??"",
       currency: plan.currency,
       features: plan.features.join(", "),
       max_teams: plan.max_teams?.toString() ?? "",
@@ -69,6 +73,7 @@ export default function RentalPlansPage() {
       slug: `${plan.slug}-copy-${Date.now()}`,
       duration: plan.duration,
       price_cents: plan.price_cents,
+      custom_duration_days: plan.custom_duration_days,
       currency: plan.currency,
       features: plan.features,
       max_teams: plan.max_teams,
@@ -82,10 +87,13 @@ export default function RentalPlansPage() {
     setFormError(null);
     setIsSaving(true);
     try {
+      if(!form.name.trim()||!form.slug.trim()||!Number.isSafeInteger(form.price_cents)||form.price_cents<0||!/^([A-Z]{3})$/.test(form.currency))throw new Error("Enter a valid name, slug, price and currency.");
+      if(form.duration==="custom"&&(!Number.isInteger(Number(form.custom_duration_days))||Number(form.custom_duration_days)<1||Number(form.custom_duration_days)>36500))throw new Error("Enter 1–36500 custom rental days.");
       const values = {
         name: form.name,
         slug: form.slug,
         duration: form.duration,
+        custom_duration_days: form.duration==="custom"?Number(form.custom_duration_days):null,
         price_cents: Number(form.price_cents),
         currency: form.currency,
         features: form.features.split(",").map((f) => f.trim()).filter(Boolean),
@@ -108,8 +116,8 @@ export default function RentalPlansPage() {
 
   const columns: Column<RentalPlan>[] = [
     { header: "Name", render: (p) => <span className="font-medium text-[var(--color-heading)]">{p.name}</span> },
-    { header: "Duration", render: (p) => <span className="capitalize">{p.duration.replace("_", " ")}</span> },
-    { header: "Price", render: (p) => new Intl.NumberFormat("en-IN", { style: "currency", currency: p.currency, maximumFractionDigits: 0 }).format(p.price_cents / 100) },
+    { header: "Duration", render: (p) => <span className="capitalize">{p.duration==="custom"?`${p.custom_duration_days??"?"} days`:rentalDurations[p.duration]??p.duration}</span> },
+    { header: "Price", render: (p) => money(p.price_cents,p.currency) },
     { header: "Max Teams", render: (p) => p.max_teams ?? "Unlimited" },
     {
       header: "Status",
@@ -143,7 +151,7 @@ export default function RentalPlansPage() {
         onSearchChange={table.setSearch}
         onCreate={openCreate}
         onEdit={openEdit}
-        onDelete={(p) => table.remove(p.id)}
+        onDelete={(p) => {if(window.confirm("Disable this rental plan? Existing rental contracts are retained."))void table.update(p.id,{is_active:false});}}
         page={table.page}
         totalPages={table.totalPages}
         onPageChange={table.setPage}
@@ -163,12 +171,13 @@ export default function RentalPlansPage() {
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-primary)]"
             >
               {DURATIONS.map((d) => (
-                <option key={d} value={d}>{d.replace("_", " ")}</option>
+                <option key={d} value={d}>{rentalDurations[d]}</option>
               ))}
             </select>
           </div>
+          {form.duration==="custom"&&<TextField label="Custom duration (days)" type="number" value={form.custom_duration_days} onChange={v=>setForm(f=>({...f,custom_duration_days:v}))}/>}
           <div className="grid grid-cols-2 gap-3">
-            <TextField label="Price (in paise)" type="number" value={String(form.price_cents)} onChange={(v) => setForm((f) => ({ ...f, price_cents: Number(v) }))} />
+            <TextField label={`Price (${form.currency})`} type="number" value={String(form.price_cents/100)} onChange={(v) => setForm((f) => ({ ...f, price_cents: Math.round(Number(v)*100) }))} />
             <TextField label="Currency" value={form.currency} onChange={(v) => setForm((f) => ({ ...f, currency: v }))} />
           </div>
           <TextField label="Max teams (blank = unlimited)" type="number" value={form.max_teams} onChange={(v) => setForm((f) => ({ ...f, max_teams: v }))} />

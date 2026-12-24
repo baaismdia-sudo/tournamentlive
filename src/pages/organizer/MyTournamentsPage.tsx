@@ -18,6 +18,7 @@ interface TournamentRow {
   is_public: boolean;
   created_at: string;
   rental_ends_at: string | null;
+  subscription_id:string|null;
 }
 
 const PAGE_SIZE = 15;
@@ -52,8 +53,7 @@ export default function MyTournamentsPage() {
   }, [page, search]);
 
   const withReload = (fn: (id: string) => Promise<void>) => async (id: string) => {
-    await fn(id);
-    load();
+    try{await fn(id);await load();}catch(e){setError(e instanceof Error?e.message:((e as {message?:string})?.message??"Unable to update tournament"));}
   };
 
   const share = (row: TournamentRow) => {
@@ -99,9 +99,9 @@ export default function MyTournamentsPage() {
           <button onClick={() => withReload(duplicateTournament)(t.id)} aria-label="Duplicate" className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]"><Copy size={15} /></button>
           {t.status === "active" ? (
             <button onClick={() => withReload(unpublishTournament)(t.id)} aria-label="Unpublish" className="text-[var(--color-muted)] hover:text-[var(--color-warning)]"><XCircle size={15} /></button>
-          ) : (
+          ) : (t.subscription_id&&t.rental_ends_at&&new Date(t.rental_ends_at)>new Date()&&t.status==="draft") ? (
             <button onClick={() => withReload(publishTournament)(t.id)} aria-label="Publish" className="text-[var(--color-muted)] hover:text-[var(--color-success)]"><CheckCircle size={15} /></button>
-          )}
+          ) : <Link to={`/dashboard/subscription/enquire?tournament=${t.id}`} className="text-xs font-semibold text-[var(--color-primary-ink)]">Rent / renew</Link>}
           <button onClick={() => withReload(archiveTournament)(t.id)} aria-label="Archive" className="text-[var(--color-muted)] hover:text-[var(--color-danger)]"><Archive size={15} /></button>
         </div>
       ),

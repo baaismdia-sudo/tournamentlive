@@ -8,6 +8,8 @@ export type DesignOptions = {
   nav_style?: "tabs" | "inline";
   banner_url?: string;
   background_color?: string;
+  page_layout?: "matchday"|"editorial"|"compact";
+  content_width?: "standard"|"wide";
 };
 export const PRESETS = [
   { id: "elite", name: "Elite Sports", description: "Stadium-inspired · dark", primary: "#B8F34A", secondary: "#145D4A", accent: "#44D7AC", mode: "dark", layout: "classic", card_style: "rounded", hero_style: "split", nav_style: "tabs" },
@@ -27,6 +29,8 @@ export function getDesign(theme?: Partial<SiteTheme> | null) {
     card_style: ["rounded","sharp","soft"].includes(saved.card_style ?? "") ? saved.card_style! : preset.card_style,
     hero_style: ["split","banner","compact"].includes(saved.hero_style ?? "") ? saved.hero_style! : preset.hero_style,
     nav_style: ["tabs","inline"].includes(saved.nav_style ?? "") ? saved.nav_style! : preset.nav_style,
+    page_layout: ["matchday","editorial","compact"].includes(saved.page_layout??"") ? saved.page_layout! : preset.id==="minimal"?"compact":preset.id==="classic"?"editorial":"matchday",
+    content_width: saved.content_width==="wide"?"wide":"standard",
     banner_url: safeImageUrl(saved.banner_url) ?? "",
     background_color: /^#[0-9a-f]{6}$/i.test(saved.background_color ?? "") ? saved.background_color! : "",
   };
@@ -35,7 +39,7 @@ export function presetTheme(id: PresetId): SiteTheme {
   const p = PRESETS.find(p => p.id === id)!;
   return {
     primary_color: p.primary, secondary_color: p.secondary, accent_color: p.accent, font_heading: "Space Grotesk", font_body: "Inter", dark_mode_enabled: true, layout_variant: p.layout, theme_mode: p.mode,
-    design_options: { preset: p.id, card_style: p.card_style, hero_style: p.hero_style, nav_style: p.nav_style, banner_url: "", background_color: "" }
+    design_options: { preset: p.id, card_style: p.card_style, hero_style: p.hero_style, nav_style: p.nav_style, page_layout:p.id==="minimal"?"compact":p.id==="classic"?"editorial":"matchday",content_width:"standard", banner_url: "", background_color: "" }
   };
 }
 export const SECTION_LABELS: Record<string, string> = {
@@ -57,3 +61,5 @@ export function resolveSections(value: unknown): HomepageSection[] {
   }
   return [...rows, ...DEFAULT_SECTIONS.filter(s => !seen.has(s.key)).map(s=>({...s}))];
 }
+
+export function isTournamentArchive(t:{status:string;rental_ends_at?:string|null},now=Date.now()){return t.status==="archived"||Boolean(t.rental_ends_at&&new Date(t.rental_ends_at).getTime()<=now);}
