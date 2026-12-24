@@ -1,3 +1,4 @@
+import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, WifiOff } from "lucide-react";
@@ -46,7 +47,8 @@ export default function ScorekeeperMatchControlPage() {
     }
   }, [match]);
 
-  if (isLoading || !match) return <PageLoader label="Loading match control room..." />;
+  if (isLoading) return <PageLoader label="Loading match control room..." />;
+  if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
   const config = getSportConfig(sport);
   const isCricket = sport.toLowerCase() === "cricket";
@@ -78,7 +80,7 @@ export default function ScorekeeperMatchControlPage() {
         minute: liveScore ? Math.floor(liveScore.clock_elapsed_seconds / 60) : undefined,
         value: value ?? 1,
         scoreDelta: action.scoreDelta,
-        scoringTeam: action.scoreDelta ? team : undefined,
+        scoringTeam: action.scoreDelta ? (action.eventType === "own_goal" ? (team === "home" ? "away" : "home") : team) : undefined,
       })
     );
   };
@@ -97,7 +99,7 @@ export default function ScorekeeperMatchControlPage() {
 
       {!isConnected && (
         <div className="flex items-center gap-2 rounded-lg bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3 py-2 text-sm text-[var(--color-warning)]">
-          <WifiOff size={15} /> Reconnecting — your actions are queued and will sync automatically.
+          <WifiOff size={15} /> Reconnecting — wait for the latest score before recording another action.
         </div>
       )}
       {otherScorekeepers.length > 0 && (

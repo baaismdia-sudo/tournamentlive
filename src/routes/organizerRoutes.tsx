@@ -32,11 +32,7 @@ import PointsTablePage from "../pages/organizer/PointsTablePage";
 import LiveScoresOverviewPage from "../pages/organizer/LiveScoresOverviewPage";
 import ResultsPage from "../pages/organizer/ResultsPage";
 import SupportPage from "../pages/organizer/SupportPage";
-import ComingSoonPage from "../pages/admin/ComingSoonPage";
-
-// Statistics, Streaming (management UI), Notifications, and Analytics
-// depend on a tracking/streaming-management pipeline not yet built.
-const DEFERRED_PATHS = ["statistics", "streaming", "notifications", "analytics"];
+import { OrganizerAnalyticsPage, OrganizerNotificationsPage, OrganizerStreamingPage, OrganizerStatisticsPage } from "../pages/organizer/OrganizerDataPages";
 
 export const organizerRoutes: RouteObject[] = [
   {
@@ -78,7 +74,10 @@ export const organizerRoutes: RouteObject[] = [
       { path: "live-scores", element: <LiveScoresOverviewPage /> },
       { path: "results", element: <ResultsPage /> },
       { path: "support", element: <SupportPage /> },
-      ...DEFERRED_PATHS.map((path) => ({ path, element: <ComingSoonPage /> })),
+      { path: "statistics", element: <OrganizerStatisticsPage /> },
+      { path: "streaming", element: <OrganizerStreamingPage /> },
+      { path: "notifications", element: <OrganizerNotificationsPage /> },
+      { path: "analytics", element: <OrganizerAnalyticsPage /> },
     ],
   },
 ];

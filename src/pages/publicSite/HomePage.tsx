@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { StreamEmbed } from "../../features/live/components/StreamEmbed";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
 import { FadeInSection, SectionHeading } from "../../features/publicSite/components/FadeInSection";
@@ -19,6 +20,7 @@ const DEFAULT_SECTIONS = [
 
 export default function HomePage() {
   const { tournament, siteSettings } = useSiteContext();
+  const [streams, setStreams] = useState<{id:string;title:string;stream_url:string;provider:string}[]>([]);
   const [stats, setStats] = useState({ teams: 0, matches: 0, venues: 0 });
   const [liveMatches, setLiveMatches] = useState<any[]>([]);
   const [upcomingMatches, setUpcomingMatches] = useState<any[]>([]);
@@ -30,10 +32,6 @@ export default function HomePage() {
   const [galleryImages, setGalleryImages] = useState<any[]>([]);
 
   useEffect(() => {
-    const matchSelect = "id, status, scheduled_at, home_score, away_score, home:teams!matches_home_team_id_fkey(name, logo_url), away:teams!matches_away_team_id_fkey(name, logo_url)";
-    supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "live").then(({ data }) => setLiveMatches(data ?? []));
-    supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "scheduled").order("scheduled_at").limit(4).then(({ data }) => setUpcomingMatches(data ?? []));
-    supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "completed").order("ended_at", { ascending: false }).limit(4).then(({ data }) => setResults(data ?? []));
     supabase.from("teams").select("id, name, logo_url, coach_name, manager_name").eq("tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setTeams(data ?? []));
     supabase.from("players").select("id, full_name, photo_url, jersey_number, position, nationality, teams!inner(tournament_id)").eq("teams.tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setPlayers(data ?? []));
     supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).order("published_at", { ascending: false }).limit(3).then(({ data }) => setNews(data ?? []));
@@ -48,6 +46,35 @@ export default function HomePage() {
     });
   }, [tournament.id]);
 
+  useEffect(() => {
+    if (!siteSettings?.show_live_stream) { setStreams([]); return; }
+    let active = true;
+    const load = () => supabase.from("live_streams").select("id,title,stream_url,provider").eq("tournament_id",tournament.id).eq("is_active",true).order("created_at",{ascending:false}).limit(3).then(({data})=>{if(active)setStreams(data??[]);});
+    void load();
+    const timer = window.setInterval(load, 15000);
+    return () => { active=false; window.clearInterval(timer); };
+  }, [tournament.id, siteSettings?.show_live_stream]);
+
+  useEffect(() => {
+    let active = true;
+    const matchSelect = "id, status, scheduled_at, home_score, away_score, home:teams!matches_home_team_id_fkey(name, logo_url), away:teams!matches_away_team_id_fkey(name, logo_url)";
+    const load = async () => {
+      const [live, upcoming, completed] = await Promise.all([
+        supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "live"),
+        supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "scheduled").order("scheduled_at").limit(4),
+        supabase.from("matches").select(matchSelect).eq("tournament_id", tournament.id).eq("status", "completed").order("ended_at", {ascending:false}).limit(4)
+      ]);
+      if(!active)return;
+      if(!live.error)setLiveMatches(live.data??[]);
+      if(!upcoming.error)setUpcomingMatches(upcoming.data??[]);
+      if(!completed.error)setResults(completed.data??[]);
+    };
+    void load();
+    const channel = supabase.channel(`home-matches:${tournament.id}`).on("postgres_changes",{event:"*",schema:"public",table:"matches",filter:`tournament_id=eq.${tournament.id}`},()=>void load()).subscribe();
+    const timer = window.setInterval(load,30000);
+    return()=>{active=false;window.clearInterval(timer);void supabase.removeChannel(channel);};
+  },[tournament.id]);
+
   const sections = siteSettings?.homepage_sections?.length ? siteSettings.homepage_sections : DEFAULT_SECTIONS;
   const isVisible = (key: string) => sections.find((s) => s.key === key)?.visible !== false;
 
@@ -59,7 +86,7 @@ export default function HomePage() {
             <div className="relative z-10">
               {tournament.season && <p className="text-sm font-medium uppercase tracking-wide text-white/80">{tournament.season} Season</p>}
               <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-2 font-heading text-3xl font-bold sm:text-4xl">
-                {tournament.name}
+                {siteSettings?.site_title || tournament.name}
               </motion.h1>
               {tournament.description && <p className="mt-3 max-w-lg text-sm text-white/90">{tournament.description}</p>}
               {tournament.starts_at && new Date(tournament.starts_at) > new Date() && (
@@ -147,7 +174,7 @@ export default function HomePage() {
     }
   };
 
-  return <div className="space-y-12">{sections.filter((s) => isVisible(s.key)).map((s) => renderSection(s.key))}</div>;
+  return <div className="space-y-12">{sections.filter((s) => isVisible(s.key)).map((s) => renderSection(s.key))}{siteSettings?.show_live_stream && streams.map(stream=><section key={stream.id} className="space-y-3"><SectionHeading title={stream.title} /><StreamEmbed streamUrl={stream.stream_url} provider={stream.provider}/></section>)}</div>;
 }
 
 function StatBox({ value, label }: { value: number; label: string }) {

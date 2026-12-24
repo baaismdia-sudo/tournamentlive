@@ -31,8 +31,10 @@ export function usePublicSiteTheme(theme: SiteTheme | null) {
   const [mode, setMode] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    if (theme) setMode(theme.dark_mode_enabled ? "dark" : "light");
-  }, [theme]);
+    if (!theme) return;
+    if (theme.theme_mode === "light" || theme.theme_mode === "dark") setMode(theme.theme_mode);
+    else setMode(theme.dark_mode_enabled ? "dark" : "light");
+  }, [theme?.theme_mode, theme?.dark_mode_enabled]);
 
   // The Advanced Branding UI tells organizers fonts are "loaded from Google
   // Fonts automatically" — this makes that true. Without it, picking e.g.

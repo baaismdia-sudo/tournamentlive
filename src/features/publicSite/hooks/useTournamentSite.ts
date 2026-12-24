@@ -24,6 +24,7 @@ export interface SiteTheme {
   font_body: string;
   dark_mode_enabled: boolean;
   layout_variant: string;
+  theme_mode?: "light" | "dark" | "auto";
 }
 
 export interface SiteSettingsRow {

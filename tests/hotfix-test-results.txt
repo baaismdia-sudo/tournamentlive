@@ -1,0 +1,90 @@
+OK 0001_extensions_and_enums.sql
+OK 0002_identity_access.sql
+OK 0003_billing.sql
+OK 0004_tournaments_core.sql
+OK 0005_teams_players.sql
+OK 0006_matches_scoring.sql
+OK 0007_content.sql
+OK 0008_notifications_support.sql
+OK 0009_media_streams_ads.sql
+OK 0010_system_logs.sql
+OK 0011_auth_helper_functions.sql
+OK 0012_rls_enable.sql
+OK 0013_rls_policies.sql
+OK 0014_storage_buckets.sql
+OK 0015_realtime_publications.sql
+OK 0016_harden_function_search_path.sql
+OK 0017_admin_user_management_rpcs.sql
+OK 0018_add_username_to_profiles.sql
+OK 0019_sports_and_platform_settings.sql
+OK 0020_admin_dashboard_stats_rpc.sql
+OK 0021_tournament_staff_assignments.sql
+OK 0022_players_extra_fields.sql
+OK 0023_player_medical_notes_privacy_fix.sql
+OK 0024_match_status_enum_additions.sql
+OK 0025_teams_players_venues_officials_extensions.sql
+OK 0026_standings_engine_and_enquiries.sql
+OK 0027_live_match_engine_schema.sql
+OK 0028_match_events_value_and_stats_engine.sql
+OK 0029_player_statistics_event_link.sql
+OK 0030_commentary_pin_highlight.sql
+OK 0031_homepage_sections_and_custom_themes.sql
+OK 0032_advanced_branding_schema.sql
+OK 0033_domain_approval_and_white_label_rpcs.sql
+OK 0034_rental_duration_and_enquiry_status_enums.sql
+OK 0035_business_management_schema.sql
+OK 0036_business_management_rpcs.sql
+OK 0037_cms_analytics_notifications_schema.sql
+OK 0038_broadcast_and_analytics_rpcs.sql
+OK 0039_atomic_match_scoring.sql
+OK 0040_public_site_realtime.sql
+OK 0041_fix_admin_business_stats_invalid_enum.sql
+OK 0042_blog_posts.sql
+OK 0043_tax_payment_settings_seed.sql
+OK 0044_invite_tournament_staff_rpc.sql
+OK 0045_cricket_ball_by_ball_scoring.sql
+OK 0046_cricket_toss.sql
+OK 0047_cricket_swap_strike.sql
+OK 0048_cricket_toss_starts_match.sql
+OK 0049_security_scoring_rental_hotfix.sql
+OK 0050_player_contact_privacy.sql
+OK 0051_score_undo_and_rental_guard.sql
+OK 0052_organizer_permissions_and_website_save.sql
+Seed loaded
+PASS anonymous is_super_admin is false
+PASS anonymous rental RPC denied permission denied for function admin_activate_rental_enquiry
+PASS suspended scorer denied
+PASS assigned scorer permitted
+PASS unassigned tournament denied
+PASS own profile entitlement modification denied Protected profile fields cannot be changed
+PASS own profile organizer modification denied Protected profile fields cannot be changed
+PASS normal profile update succeeds
+PASS owner scorer permitted
+PASS four recorded
+PASS wide preserves free hit
+PASS invalid free-hit wicket rejected Dismissal not permitted on a no-ball or free hit
+PASS first innings complete at over limit
+PASS chase complete at target
+PASS scoring after chase denied Innings already complete
+PASS fabricated active subscription denied new row violates row-level security policy for table "subscriptions"
+PASS three-month rental duration correct
+PASS duplicate activation denied Enquiry is not eligible for activation
+PASS anonymous cannot see private contacts
+PASS scorekeeper cannot see private contacts
+PASS organizer can see own private contacts
+PASS cannot publish without rental New tournaments must start as drafts
+PASS own goal awarded to opponent
+PASS undo restores score and repeated undo harmless
+PASS atomic website save persisted theme
+PASS atomic website save persisted site
+PASS invalid site settings roll back all website updates null value in column "show_news" of relation "site_settings" violates not-null constraint
+PASS failed save left original theme intact
+PASS scorekeeper cannot change site Not authorized to edit this tournament website
+PASS scorekeeper cannot insert team new row violates row-level security policy "scorio_manage_insert" for table "teams"
+PASS scorekeeper cannot invite staff Not authorized to invite staff for this tournament
+PASS wizard persists draft and location
+PASS wizard creates public URL config
+PASS duplicate slug cannot create partial records duplicate key value violates unique constraint "tournaments_slug_key"
+PASS expired rental cannot edit site Not authorized to edit this tournament website
+PASS expired rental cannot score
+PASS expired rental blocks assigned scorekeeper

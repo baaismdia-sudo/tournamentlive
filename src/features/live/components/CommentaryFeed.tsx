@@ -17,9 +17,11 @@ export function CommentaryFeed({ items }: { items: CommentaryRow[] }) {
 }
 
 function renderMarkdown(text: string) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>");
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    return part;
+  });
 }
 
 function CommentaryLine({ item }: { item: CommentaryRow }) {
@@ -31,7 +33,7 @@ function CommentaryLine({ item }: { item: CommentaryRow }) {
         {item.minute !== null && <span className="font-mono">{item.minute}'</span>}
         <span>{new Date(item.created_at).toLocaleTimeString()}</span>
       </div>
-      <p className="mt-1 text-sm text-[var(--color-text)]" dangerouslySetInnerHTML={{ __html: renderMarkdown(item.message) }} />
+      <p className="mt-1 text-sm text-[var(--color-text)]" >{renderMarkdown(item.message)}</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Send, Pin, Sparkles } from "lucide-react";
@@ -65,7 +66,8 @@ export default function CommentatorMatchPage() {
     }
   };
 
-  if (isLoading || !match) return <PageLoader label="Loading commentary room..." />;
+  if (isLoading) return <PageLoader label="Loading commentary room..." />;
+  if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-6">

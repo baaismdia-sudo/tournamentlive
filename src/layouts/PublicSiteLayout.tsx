@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
 import { Menu, X, Sun, Moon, Search } from "lucide-react";
 import { useTournamentSite } from "../features/publicSite/hooks/useTournamentSite";
@@ -9,7 +9,8 @@ import { Seo } from "../components/seo/Seo";
 import { FloatingWhatsAppButton } from "../pages/publicSite/ContactPage";
 import { supabase } from "../lib/supabaseClient";
 
-const NAV_ITEMS = (slug: string) => [
+type NavigationLink = { label: string; to: string; external?: boolean };
+const NAV_ITEMS = (slug: string): NavigationLink[] => [
   { label: "Home", to: `/tournament/${slug}` },
   { label: "Live Scores", to: `/tournament/${slug}/live` },
   { label: "Fixtures", to: `/tournament/${slug}/fixtures` },
@@ -28,6 +29,48 @@ export default function PublicSiteLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [contactPhone, setContactPhone] = useState<string | null>(null);
   const location = useLocation();
+  const [customLinks, setCustomLinks] = useState<{ tournamentId: string; links: NavigationLink[] } | null>(null);
+  const lastView = useRef("");
+  const tournamentId = tournament?.id;
+
+  useEffect(() => {
+    if (!tournamentId || !tournament?.slug) return;
+    let active = true;
+    const slug = tournament.slug;
+    async function loadLinks() {
+      const { data: menu } = await supabase.from("navigation_menus").select("id").eq("tournament_id", tournamentId).order("created_at").limit(1).maybeSingle();
+      if (!menu) { if (active) setCustomLinks({ tournamentId: tournamentId!, links: [] }); return; }
+      const [items, pages] = await Promise.all([
+        supabase.from("navigation_items").select("label,link_type,url,custom_page_id").eq("menu_id", menu.id).order("sort_order"),
+        supabase.from("custom_pages").select("id,slug").eq("tournament_id", tournamentId).eq("is_published", true),
+      ]);
+      const links: NavigationLink[] = [];
+      for (const item of items.data ?? []) {
+        if (item.link_type === "custom_page") {
+          const page = pages.data?.find(p => p.id === item.custom_page_id);
+          if (page) links.push({ label: item.label, to: `/tournament/${slug}/page/${encodeURIComponent(page.slug)}` });
+        } else if (item.link_type === "external" && item.url) {
+          try { const url = new URL(item.url); if (url.protocol === "https:" || url.protocol === "http:") links.push({ label: item.label, to: url.href, external: true }); } catch { /* Invalid saved URL. */ }
+        }
+      }
+      if (active) setCustomLinks({ tournamentId: tournamentId!, links });
+    }
+    void loadLinks();
+    const timer = window.setInterval(loadLinks, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [tournamentId, tournament?.slug]);
+
+  useEffect(() => {
+    if (!tournamentId || isLoading || siteSettings?.maintenance_mode) return;
+    const key = tournamentId + location.pathname;
+    if (lastView.current === key) return;
+    lastView.current = key;
+    try {
+      let session = sessionStorage.getItem("scorio-public-session");
+      if (!session) { session = crypto.randomUUID(); sessionStorage.setItem("scorio-public-session", session); }
+      void supabase.from("page_views").insert({ tournament_id: tournamentId, path: location.pathname.slice(0, 500), session_id: session, device: window.innerWidth < 768 ? "mobile" : "desktop" }).then(() => {});
+    } catch { /* Analytics must never affect the public site. */ }
+  }, [tournamentId, location.pathname, isLoading, siteSettings?.maintenance_mode]);
 
   useEffect(() => {
     if (!tournament) return;
@@ -52,6 +95,7 @@ export default function PublicSiteLayout() {
     );
   }
 
+  const navItems = NAV_ITEMS(tournament.slug).filter(item => (item.label !== "Gallery" || siteSettings?.show_gallery !== false) && (item.label !== "News" || siteSettings?.show_news !== false)).concat(customLinks?.tournamentId === tournament.id ? customLinks.links : []);
   return (
     <div style={cssVars} data-public-theme={mode} className="min-h-screen bg-[var(--color-background)] font-body">
       <Seo
@@ -72,10 +116,12 @@ export default function PublicSiteLayout() {
             <span className="font-heading text-base font-bold text-[var(--color-heading)]">{siteSettings?.site_title ?? tournament.name}</span>
           </Link>
 
-          <nav className="hidden items-center gap-5 lg:flex">
-            {NAV_ITEMS(tournament.slug).map((item) => (
+          <nav className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 lg:flex">
+            {navItems.map((item, index) => item.external ? (
+              <a key={index} href={item.to} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-primary-ink)]">{item.label}</a>
+            ) : (
               <NavLink
-                key={item.to}
+                key={index}
                 to={item.to}
                 end={item.to === `/tournament/${tournament.slug}`}
                 className={({ isActive }) => `text-sm font-medium transition-colors ${isActive ? "text-[var(--color-primary-ink)]" : "text-[var(--color-text)] hover:text-[var(--color-primary-ink)]"}`}
@@ -89,9 +135,9 @@ export default function PublicSiteLayout() {
             <Link to={`/tournament/${tournament.slug}/search`} aria-label="Search" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Search size={18} />
             </Link>
-            <button onClick={toggleMode} aria-label="Toggle dark mode" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
+            {theme?.dark_mode_enabled !== false && <button onClick={toggleMode} aria-label="Toggle dark mode" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
+            </button>}
             <button onClick={() => setMobileOpen((v) => !v)} aria-label="Toggle menu" className="rounded-lg p-2 text-[var(--color-text)] lg:hidden">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -99,8 +145,10 @@ export default function PublicSiteLayout() {
         </div>
         {mobileOpen && (
           <nav className="flex flex-col gap-1 border-t border-[var(--color-border)] px-4 py-3 lg:hidden">
-            {NAV_ITEMS(tournament.slug).map((item) => (
-              <Link key={item.to} to={item.to} onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-secondary)]">
+            {navItems.map((item, index) => item.external ? (
+              <a key={index} href={item.to} target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)]">{item.label}</a>
+            ) : (
+              <Link key={index} to={item.to} onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-secondary)]">
                 {item.label}
               </Link>
             ))}

@@ -27,8 +27,6 @@ interface Player {
   city: string | null;
   height_cm: number | null;
   weight_kg: number | null;
-  email: string | null;
-  phone: string | null;
   is_captain: boolean;
   is_vice_captain: boolean;
   status: string;
@@ -103,13 +101,17 @@ export default function PlayersPage() {
   };
   const openEdit = async (p: Player) => {
     setEditing(p);
-    const { data: medicalRow } = await supabase.from("player_medical_notes").select("notes").eq("player_id", p.id).maybeSingle();
-    const { data: fullRow } = await supabase.from("players").select("emergency_contact_name, emergency_contact_phone").eq("id", p.id).single();
+    const { data: medicalRow, error: medicalError } = await supabase.from("player_medical_notes").select("notes").eq("player_id", p.id).maybeSingle();
+    const { data: fullRow, error: contactError } = await supabase.from("player_private_contacts").select("email, phone, emergency_contact_name, emergency_contact_phone").eq("player_id", p.id).maybeSingle();
+    if (medicalError || contactError) {
+      setError(getErrorMessage(medicalError ?? contactError));
+      return;
+    }
     setForm({
       full_name: p.full_name, nickname: p.nickname ?? "", jersey_number: p.jersey_number?.toString() ?? "", position: p.position ?? "",
       role: p.role ?? "", photo_url: p.photo_url ?? "", date_of_birth: p.date_of_birth ?? "", gender: p.gender ?? "",
       nationality: p.nationality ?? "", city: p.city ?? "", height_cm: p.height_cm?.toString() ?? "", weight_kg: p.weight_kg?.toString() ?? "",
-      email: p.email ?? "", phone: p.phone ?? "", is_captain: p.is_captain, is_vice_captain: p.is_vice_captain,
+      email: fullRow?.email ?? "", phone: fullRow?.phone ?? "", is_captain: p.is_captain, is_vice_captain: p.is_vice_captain,
       medical_notes: medicalRow?.notes ?? "", emergency_contact_name: fullRow?.emergency_contact_name ?? "", emergency_contact_phone: fullRow?.emergency_contact_phone ?? "",
     });
     setDrawerOpen(true);
@@ -134,12 +136,8 @@ export default function PlayersPage() {
         city: form.city || null,
         height_cm: form.height_cm ? Number(form.height_cm) : null,
         weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
-        email: form.email || null,
-        phone: form.phone || null,
         is_captain: form.is_captain,
         is_vice_captain: form.is_vice_captain,
-        emergency_contact_name: form.emergency_contact_name || null,
-        emergency_contact_phone: form.emergency_contact_phone || null,
       };
       let playerId = editing?.id;
       if (editing) {
@@ -150,10 +148,18 @@ export default function PlayersPage() {
         if (insertError) throw insertError;
         playerId = inserted.id;
       }
-      if (playerId && form.medical_notes.trim()) {
-        await supabase
+      if (playerId) {
+        // Keep contact information out of the publicly readable player table.
+        const { error: contactError } = await supabase.from("player_private_contacts").upsert({
+          player_id: playerId, email: form.email || null, phone: form.phone || null,
+          emergency_contact_name: form.emergency_contact_name || null,
+          emergency_contact_phone: form.emergency_contact_phone || null,
+        }, { onConflict: "player_id" });
+        if (contactError) throw contactError;
+        const { error: medicalError } = await supabase
           .from("player_medical_notes")
           .upsert({ player_id: playerId, notes: form.medical_notes.trim() }, { onConflict: "player_id" });
+        if (medicalError) throw medicalError;
       }
       setDrawerOpen(false);
       load();

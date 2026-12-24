@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 
 export interface MatchRow {
@@ -77,61 +77,69 @@ export function useRealtimeMatch(matchId: string | undefined) {
   const [events, setEvents] = useState<MatchEventRow[]>([]);
   const [commentary, setCommentary] = useState<CommentaryRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isConnected, setIsConnected] = useState(true);
+  const [isConnected, setIsConnected] = useState(false);
+  const requestVersion = useRef(0);
+  const activeMatch = useRef(matchId);
+  activeMatch.current = matchId;
 
   const fetchSnapshot = useCallback(async () => {
     if (!matchId) return;
+    const version = ++requestVersion.current;
     const [matchRes, scoreRes, eventsRes, commentaryRes] = await Promise.all([
       supabase.from("matches").select("*").eq("id", matchId).single(),
       supabase.from("live_scores").select("*").eq("match_id", matchId).maybeSingle(),
       supabase.from("match_events").select("*").eq("match_id", matchId).order("created_at", { ascending: true }),
       supabase.from("commentary").select("*").eq("match_id", matchId).order("created_at", { ascending: false }),
     ]);
+    if (activeMatch.current !== matchId || version !== requestVersion.current) return;
     if (matchRes.data) setMatch(matchRes.data as MatchRow);
-    if (scoreRes.data) setLiveScore(scoreRes.data as LiveScoreRow);
-    setEvents((eventsRes.data ?? []) as MatchEventRow[]);
-    setCommentary((commentaryRes.data ?? []) as CommentaryRow[]);
+    if (!scoreRes.error) setLiveScore(scoreRes.data as LiveScoreRow | null);
+    if (!eventsRes.error) setEvents((eventsRes.data ?? []) as MatchEventRow[]);
+    if (!commentaryRes.error) setCommentary((commentaryRes.data ?? []) as CommentaryRow[]);
     setIsLoading(false);
   }, [matchId]);
 
   useEffect(() => {
     if (!matchId) return;
+    setMatch(null);
+    setLiveScore(null);
+    setEvents([]);
+    setCommentary([]);
+    setIsLoading(true);
+    setIsConnected(false);
+    let active = true;
     fetchSnapshot();
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      if (!active) return;
+      ++requestVersion.current;
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (active) void fetchSnapshot(); }, 40);
+    };
     const channel = supabase
       .channel(`match:${matchId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, (payload) => {
-        if (payload.eventType !== "DELETE") setMatch(payload.new as MatchRow);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_scores", filter: `match_id=eq.${matchId}` }, (payload) => {
-        if (payload.eventType !== "DELETE") setLiveScore(payload.new as LiveScoreRow);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "match_events", filter: `match_id=eq.${matchId}` }, (payload) => {
-        setEvents((prev) => {
-          if (payload.eventType === "INSERT") return [...prev, payload.new as MatchEventRow];
-          if (payload.eventType === "UPDATE") return prev.map((e) => (e.id === (payload.new as MatchEventRow).id ? (payload.new as MatchEventRow) : e));
-          if (payload.eventType === "DELETE") return prev.filter((e) => e.id !== (payload.old as MatchEventRow).id);
-          return prev;
-        });
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "commentary", filter: `match_id=eq.${matchId}` }, (payload) => {
-        setCommentary((prev) => {
-          if (payload.eventType === "INSERT") return [payload.new as CommentaryRow, ...prev];
-          if (payload.eventType === "DELETE") return prev.filter((c) => c.id !== (payload.old as CommentaryRow).id);
-          return prev;
-        });
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_scores", filter: `match_id=eq.${matchId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "match_events", filter: `match_id=eq.${matchId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "commentary", filter: `match_id=eq.${matchId}` }, refresh)
       .subscribe((status) => {
+        if (!active) return;
         setIsConnected(status === "SUBSCRIBED");
-        if (status === "SUBSCRIBED") fetchSnapshot();
+        if (status === "SUBSCRIBED") refresh();
       });
-
-    const handleOnline = () => fetchSnapshot();
+    const handleOffline = () => setIsConnected(false);
+    const handleOnline = () => refresh();
     window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      ++requestVersion.current;
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, [matchId, fetchSnapshot]);
 
