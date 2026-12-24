@@ -1,3 +1,4 @@
+import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, WifiOff } from "lucide-react";
@@ -46,7 +47,8 @@ export default function ScorekeeperMatchControlPage() {
     }
   }, [match]);
 
-  if (isLoading || !match) return <PageLoader label="Loading match control room..." />;
+  if (isLoading) return <PageLoader label="Loading match control room..." />;
+  if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
   const config = getSportConfig(sport);
   const isCricket = sport.toLowerCase() === "cricket";

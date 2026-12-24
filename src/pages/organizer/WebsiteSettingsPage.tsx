@@ -93,13 +93,8 @@ export default function WebsiteSettingsPage() {
     if (!selectedId || isSaving || isLoading || loadError) return;
     setIsSaving(true); setSaved(false); setError(null);
     try {
-      const results=await Promise.all([
-        supabase.from("website_themes").upsert({...theme,tournament_id:selectedId},{onConflict:"tournament_id"}),
-        supabase.from("site_settings").upsert({...site,homepage_sections:sections,tournament_id:selectedId},{onConflict:"tournament_id"}),
-        supabase.from("seo_settings").upsert({...seo,tournament_id:selectedId},{onConflict:"tournament_id"}),
-      ]);
-      const errors=results.filter(r=>r.error);
-      if(errors.length) throw new Error(errors.map(r=>r.error?.message).join("; "));
+      const { error } = await supabase.rpc("save_tournament_website", {p_tournament_id:selectedId,p_theme:theme,p_site:{...site,homepage_sections:sections},p_seo:seo});
+      if(error) throw error;
       setSaved(true);
     } catch(err){setError(getErrorMessage(err));} finally{setIsSaving(false);}
   };

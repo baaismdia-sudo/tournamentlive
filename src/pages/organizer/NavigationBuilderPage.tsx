@@ -18,22 +18,34 @@ export default function NavigationBuilderPage() {
   const [items, setItems] = useState<NavItem[]>([]);
   const [customPages, setCustomPages] = useState<CustomPageOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [form, setForm] = useState({ label: "", link_type: "internal", url: "", custom_page_id: "" });
+  const [form, setForm] = useState({ label: "", link_type: "external", url: "", custom_page_id: "" });
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const load = async () => {
     if (!selectedId) return;
     setIsLoading(true);
-    let { data: menu } = await supabase.from("navigation_menus").select("id").eq("tournament_id", selectedId).maybeSingle();
-    if (!menu) {
-      const { data: created } = await supabase.from("navigation_menus").insert({ tournament_id: selectedId }).select().single();
-      menu = created;
-    }
-    setMenuId(menu!.id);
-    const { data: navItems } = await supabase.from("navigation_items").select("*").eq("menu_id", menu!.id).order("sort_order");
-    setItems((navItems ?? []) as NavItem[]);
-    const { data: pages } = await supabase.from("custom_pages").select("id, title, slug").eq("tournament_id", selectedId).eq("is_published", true);
-    setCustomPages(pages ?? []);
+    setError("");
+    try {
+      const initial = await supabase.from("navigation_menus").select("id").eq("tournament_id", selectedId).order("created_at").limit(1).maybeSingle();
+      if (initial.error) throw initial.error;
+      let menu = initial.data;
+      if (!menu) {
+        const created = await supabase.from("navigation_menus").insert({ tournament_id: selectedId }).select("id").single();
+        if (created.error) throw created.error;
+        menu = created.data;
+      }
+      if (!menu) throw new Error("Could not load the navigation menu.");
+      setMenuId(menu.id);
+      const [navItems, pages] = await Promise.all([
+        supabase.from("navigation_items").select("*").eq("menu_id", menu.id).order("sort_order"),
+        supabase.from("custom_pages").select("id,title,slug").eq("tournament_id", selectedId).eq("is_published", true)
+      ]);
+      if (navItems.error) throw navItems.error;
+      if (pages.error) throw pages.error;
+      setItems((navItems.data ?? []) as NavItem[]);
+      setCustomPages(pages.data ?? []);
+    } catch (e) { setMenuId(null); setItems([]); setError((e as Error).message || "Unable to load menu."); }
     setIsLoading(false);
   };
 
@@ -42,26 +54,40 @@ export default function NavigationBuilderPage() {
 
   const addItem = async () => {
     if (!menuId || !form.label) return;
+    setError("");
+    if (form.link_type === "external") {
+      try { const url = new URL(form.url); if (!["http:", "https:"].includes(url.protocol)) throw new Error(); }
+      catch { setError("Enter a valid http:// or https:// link."); return; }
+    } else if (!customPages.some(p => p.id === form.custom_page_id)) { setError("Select a published page."); return; }
     setIsSaving(true);
     try {
-      await supabase.from("navigation_items").insert({
-        menu_id: menuId, label: form.label, link_type: form.link_type,
+      const { error } = await supabase.from("navigation_items").insert({
+        menu_id: menuId, label: form.label.trim(), link_type: form.link_type,
         url: form.link_type === "external" ? form.url : null,
         custom_page_id: form.link_type === "custom_page" ? form.custom_page_id : null,
         sort_order: items.length,
       });
-      setForm({ label: "", link_type: "internal", url: "", custom_page_id: "" });
+      if (error) throw error;
+      setForm({ label: "", link_type: "external", url: "", custom_page_id: "" });
       load();
-    } finally {
+    } catch (e) { setError((e as Error).message || "Could not save menu item."); } finally {
       setIsSaving(false);
     }
   };
 
-  const removeItem = async (id: string) => { await supabase.from("navigation_items").delete().eq("id", id); load(); };
+  const removeItem = async (id: string) => {
+    const { error } = await supabase.from("navigation_items").delete().eq("id", id).eq("menu_id", menuId);
+    if (error) setError(error.message); else void load();
+  };
 
-  const handleReorder = async (newOrder: NavItem[]) => {
-    setItems(newOrder);
-    await Promise.all(newOrder.map((item, i) => supabase.from("navigation_items").update({ sort_order: i }).eq("id", item.id)));
+  const handleReorder = (newOrder: NavItem[]) => setItems(newOrder);
+  const saveOrder = async () => {
+    setIsSaving(true); setError("");
+    const results = await Promise.all(items.map((item, i) => supabase.from("navigation_items").update({ sort_order: i }).eq("id", item.id).eq("menu_id", menuId)));
+    setIsSaving(false);
+    const failure = results.find(r => r.error);
+    if (failure?.error) setError(failure.error.message);
+    else void load();
   };
 
   if (tournamentsLoading) return null;
@@ -78,6 +104,7 @@ export default function NavigationBuilderPage() {
         <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} />
       </div>
 
+      {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
       {isLoading ? <PageLoader label="Loading navigation..." /> : (
         <>
           <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
@@ -91,7 +118,7 @@ export default function NavigationBuilderPage() {
                 <SelectField label="Page" value={form.custom_page_id} onChange={(v) => setForm((f) => ({ ...f, custom_page_id: v }))} options={[{ value: "", label: "Select page" }, ...customPages.map((p) => ({ value: p.id, label: p.title }))]} />
               )}
               <div className="flex items-end">
-                <button onClick={addItem} disabled={isSaving || !form.label} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-50">
+                <button onClick={addItem} disabled={isSaving || !menuId || !form.label.trim()} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-50">
                   {isSaving && <ButtonSpinner />} Add
                 </button>
               </div>
@@ -116,6 +143,7 @@ export default function NavigationBuilderPage() {
                 ))}
               </Reorder.Group>
             )}
+            {items.length > 1 && <button disabled={isSaving} onClick={saveOrder} className="mt-3 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] disabled:opacity-50">Save order</button>}
           </div>
         </>
       )}

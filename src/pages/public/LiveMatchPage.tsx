@@ -1,3 +1,4 @@
+import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { MapPin, Cloud, Users as UsersIcon } from "lucide-react";
@@ -42,12 +43,12 @@ export default function LiveMatchPage() {
     if (match.home_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.home_team_id).single().then(({ data }) => setHomeTeam(data));
     if (match.away_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.away_team_id).single().then(({ data }) => setAwayTeam(data));
     supabase.from("match_lineups").select("player_id, is_starting, position, team_id, players(full_name)").eq("match_id", match.id).then(({ data }) => setLineups((data ?? []) as unknown as LineupRow[]));
-    supabase.from("live_streams").select("stream_url, provider, is_active").eq("match_id", match.id).eq("is_active", true).maybeSingle().then(({ data }) => setStream(data));
+    supabase.from("live_streams").select("stream_url, provider, is_active").eq("match_id", match.id).eq("is_active", true).order("created_at", {ascending:false}).limit(1).maybeSingle().then(({ data }) => setStream(data));
     const teamIds = [match.home_team_id, match.away_team_id].filter(Boolean) as string[];
     if (teamIds.length) {
       supabase.from("players").select("id, full_name").in("team_id", teamIds).then(({ data }) => setTeamPlayers(data ?? []));
     }
-  }, [match]);
+  }, [match?.id, match?.home_team_id, match?.away_team_id, match?.tournament_id]);
 
   useEffect(() => {
     const venueId = (match as unknown as { venue_id?: string })?.venue_id;
@@ -56,7 +57,8 @@ export default function LiveMatchPage() {
     }
   }, [match]);
 
-  if (isLoading || !match) return <PageLoader label="Loading match..." />;
+  if (isLoading) return <PageLoader label="Loading match..." />;
+  if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
   const config = getSportConfig(sport);
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";

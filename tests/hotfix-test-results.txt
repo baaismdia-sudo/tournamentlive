@@ -49,6 +49,7 @@ OK 0048_cricket_toss_starts_match.sql
 OK 0049_security_scoring_rental_hotfix.sql
 OK 0050_player_contact_privacy.sql
 OK 0051_score_undo_and_rental_guard.sql
+OK 0052_organizer_permissions_and_website_save.sql
 Seed loaded
 PASS anonymous is_super_admin is false
 PASS anonymous rental RPC denied permission denied for function admin_activate_rental_enquiry
@@ -74,3 +75,16 @@ PASS organizer can see own private contacts
 PASS cannot publish without rental New tournaments must start as drafts
 PASS own goal awarded to opponent
 PASS undo restores score and repeated undo harmless
+PASS atomic website save persisted theme
+PASS atomic website save persisted site
+PASS invalid site settings roll back all website updates null value in column "show_news" of relation "site_settings" violates not-null constraint
+PASS failed save left original theme intact
+PASS scorekeeper cannot change site Not authorized to edit this tournament website
+PASS scorekeeper cannot insert team new row violates row-level security policy "scorio_manage_insert" for table "teams"
+PASS scorekeeper cannot invite staff Not authorized to invite staff for this tournament
+PASS wizard persists draft and location
+PASS wizard creates public URL config
+PASS duplicate slug cannot create partial records duplicate key value violates unique constraint "tournaments_slug_key"
+PASS expired rental cannot edit site Not authorized to edit this tournament website
+PASS expired rental cannot score
+PASS expired rental blocks assigned scorekeeper

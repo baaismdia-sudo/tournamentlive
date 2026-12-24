@@ -62,11 +62,13 @@ export default function TournamentWizardPage() {
 
   const next = async () => {
     setError(null);
+    try {
     if (step === 1) {
       if (!form.name.trim() || !form.sport) {
         setError("Tournament name and sport are required.");
         return;
       }
+      if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug)||form.slug.length>63){setError("Enter a valid URL slug.");return;}
       const slugOk = await checkSlugAvailable(form.slug);
       if (!slugOk) {
         setError("This slug is already taken — try a different name or edit the slug.");
@@ -81,6 +83,7 @@ export default function TournamentWizardPage() {
       }
     }
     setStep((s) => Math.min(STEPS.length, s + 1));
+    } catch(err) { setError(getErrorMessage(err)); }
   };
   const back = () => setStep((s) => Math.max(1, s - 1));
 
@@ -113,7 +116,7 @@ export default function TournamentWizardPage() {
         {step === 1 && (
           <div className="space-y-4">
             <TextField label="Tournament name" value={form.name} onChange={handleNameChange} />
-            <TextField label="Slug" value={form.slug} onChange={(v) => update("slug", slugify(v))} />
+            <TextField label="Slug" value={form.slug} onChange={(v) => {update("slug", slugify(v));update("subdomain",slugify(v));}} />
             <SelectField label="Sport" value={form.sport} onChange={(v) => update("sport", v)} options={[{ value: "", label: "Select a sport" }, ...sports.map((s) => ({ value: s.name, label: s.name }))]} />
             <TextField label="Season (e.g. 2026)" value={form.season} onChange={(v) => update("season", v)} />
             <TextAreaField label="Description" value={form.description} onChange={(v) => update("description", v)} />
@@ -205,7 +208,7 @@ export default function TournamentWizardPage() {
             <CheckboxField label="Enable public website" checked={form.isPublic} onChange={(v) => update("isPublic", v)} />
             <TextField label="SEO title" value={form.seoTitle} onChange={(v) => update("seoTitle", v)} />
             <TextAreaField label="SEO description" value={form.seoDescription} onChange={(v) => update("seoDescription", v)} />
-            <TextField label="Tournament URL slug" value={form.subdomain} onChange={(v) => update("subdomain", slugify(v))} />
+            <TextField label="Tournament URL slug" value={form.subdomain} onChange={(v) => {update("subdomain", slugify(v));update("slug",slugify(v));}} />
             <p className="text-xs text-[var(--color-muted)]">
               Your public website will be: <strong>{getTournamentUrl(form.subdomain || "your-slug")}</strong>. Custom
               domains can be connected after publishing from Custom Domain in the sidebar.
