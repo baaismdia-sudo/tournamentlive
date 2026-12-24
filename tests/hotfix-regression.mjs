@@ -120,4 +120,7 @@ await deny('expired rental cannot edit site',save(10));
 await check('expired rental cannot score',`select not is_tournament_scorekeeper(${uid(10)})`);
 await setUser(2);
 await check('expired rental blocks assigned scorekeeper',`select not is_tournament_scorekeeper(${uid(10)})`);
+await deny('scorekeeper cannot insert a new stat mapping', "insert into event_stat_mappings(event_type,stat_key) values ('malicious','goals')");
+await setUser(null,'anon');
+await check('public stat mapping reference remains readable',"select count(*)>0 from event_stat_mappings");
 await db.close();
