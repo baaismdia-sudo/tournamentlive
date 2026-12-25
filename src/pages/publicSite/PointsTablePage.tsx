@@ -1,3 +1,4 @@
+import {ExportMenu} from "../../features/shared/components/ExportMenu";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -25,7 +26,7 @@ export default function PointsTablePage() {
 
   return (
     <div>
-      <SectionHeading title="Points Table" />
+      <SectionHeading title="Points Table" action={<ExportMenu rows={filtered.map(r=>({rank:r.rank,team:r.teams?.name,played:r.played,won:r.won,drawn:r.drawn,lost:r.lost,goal_difference:r.goal_difference,points:r.points}))} filenameBase={tournament.slug+"-standings"} pdfTitle="Points table" brand={tournament.name} logoUrl={tournament.logo_url} subtitle={groupFilter?groups.find(g=>g.id===groupFilter)?.name:tournament.season||tournament.sport}/>}/>
       {groups.length > 0 && (
         <select value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]">
           <option value="">All groups</option>

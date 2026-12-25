@@ -1,87 +1,59 @@
-import { useEffect, useState } from "react";
-import { ErrorState } from "../../components/ui/ErrorState";
-import { Link } from "react-router-dom";
-import { supabase } from "../../lib/supabaseClient";
-import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
-import { SectionHeading } from "../../features/publicSite/components/FadeInSection";
-import { PageLoader } from "../../components/ui/LoadingSpinner";
-import { getSportConfig } from "../../features/live/data/sportEventConfigs";
+import {useEffect,useMemo,useState} from "react";
+import {Link} from "react-router-dom";
+import {Award,BarChart3,ChevronRight,Download,RefreshCw,Search,Trophy,UserRound} from "lucide-react";
+import {supabase} from "../../lib/supabaseClient";
+import {useSiteContext} from "../../features/publicSite/hooks/useSiteContext";
+import {PageLoader} from "../../components/ui/LoadingSpinner";
+import {ErrorState} from "../../components/ui/ErrorState";
+import {getSportConfig} from "../../features/live/data/sportEventConfigs";
+import {safeImageUrl} from "../../features/publicSite/design";
+import {saveReportPdf} from "../../shared/utils/reportPdf";
 
-interface LeaderRow { player_id: string; full_name: string; total: number }
-
-export const LEADERBOARDS_BY_SPORT: Record<string, { statKey: string; label: string }[]> = {
-  football: [{ statKey: "goals", label: "Top Scorers" }, { statKey: "assists", label: "Top Assists" }],
-  cricket: [{ statKey: "runs", label: "Highest Run Scorers" }, { statKey: "wickets_taken", label: "Best Bowlers" }],
-  volleyball: [{ statKey: "points", label: "Top Point Scorers" }],
-  kabaddi: [{ statKey: "raid_points", label: "Most Raid Points" }],
-  badminton: [{ statKey: "smash_winners", label: "Most Smash Winners" }],
-  esports: [{ statKey: "kills", label: "Most Kills" }],
+interface LeaderRow{player_id:string;full_name:string;photo_url:string|null;team_id:string;team:string;team_logo:string|null;total:number}
+interface Board{statKey:string;label:string;metric:string;rows:LeaderRow[]}
+interface RawRow{stat_key:string;stat_value:number;players:{id:string;full_name:string;photo_url:string|null;teams:{id:string;name:string;logo_url:string|null}};match_events:{undone:boolean}|null}
+export const LEADERBOARDS_BY_SPORT:Record<string,{statKey:string;label:string}[]>={
+ football:[{statKey:"goals",label:"Top Scorers"},{statKey:"assists",label:"Top Assists"}],
+ cricket:[{statKey:"runs",label:"Highest Run Scorers"},{statKey:"wickets_taken",label:"Best Bowlers"}],
+ volleyball:[{statKey:"points",label:"Top Point Scorers"}],
+ kabaddi:[{statKey:"raid_points",label:"Most Raid Points"}],
+ badminton:[{statKey:"smash_winners",label:"Most Smash Winners"}],
+ esports:[{statKey:"kills",label:"Most Kills"}],
 };
-
-export default function StatisticsPage() {
-  const { tournament } = useSiteContext();
-  const [error, setError] = useState<string | null>(null);
-  const [boards, setBoards] = useState<{ label: string; rows: LeaderRow[] }[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true; setError(null); setIsLoading(true);
-    const boardConfigs = LEADERBOARDS_BY_SPORT[getSportConfig(tournament.sport).key] ?? LEADERBOARDS_BY_SPORT.football;
-
-    Promise.all(
-      boardConfigs.map(async (cfg) => {
-        const { data, error } = await supabase
-          .from("player_statistics")
-          .select("stat_value, players!player_statistics_player_id_fkey!inner(id, full_name, teams!players_team_id_fkey!inner(tournament_id)), match_events!source_event_id(undone)")
-          .eq("stat_key", cfg.statKey)
-          .eq("players.teams.tournament_id", tournament.id);
-
-        if (error) throw error;
-        const totals = new Map<string, LeaderRow>();
-        ((data ?? []) as unknown as { stat_value: number; players: { id: string; full_name: string }; match_events: { undone: boolean } | null }[]).forEach((row) => {
-          if (row.match_events?.undone) return;
-          const existing = totals.get(row.players.id);
-          totals.set(row.players.id, { player_id: row.players.id, full_name: row.players.full_name, total: (existing?.total ?? 0) + row.stat_value });
-        });
-
-        return { label: cfg.label, rows: [...totals.values()].sort((a, b) => b.total - a.total).slice(0, 10) };
-      })
-    ).then((results) => {
-      if (!active) return;
-      setBoards(results);
-      setIsLoading(false);
-    }).catch(err => { if(active) {setError(err.message ?? "Could not load statistics"); setIsLoading(false);} });
-    return () => { active = false; };
-  }, [tournament.id, tournament.sport]);
-
-  if (isLoading) return <PageLoader label="Loading statistics..." />;
-
-  if (error) return <ErrorState message={error} />;
-
-  return (
-    <div className="space-y-8">
-      <SectionHeading title="Statistics" subtitle="Tournament leaderboards" />
-      <div className="grid gap-6 sm:grid-cols-2">
-        {boards.map((board) => (
-          <div key={board.label} className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <p className="mb-3 font-heading text-sm font-semibold text-[var(--color-heading)]">{board.label}</p>
-            {board.rows.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted)]">No data yet.</p>
-            ) : (
-              <ol className="space-y-2">
-                {board.rows.map((r, i) => (
-                  <li key={r.player_id} className="flex items-center justify-between text-sm">
-                    <Link to={`/tournament/${tournament.slug}/players/${r.player_id}`} className="flex items-center gap-2 text-[var(--color-text)] hover:text-[var(--color-primary-ink)]">
-                      <span className="w-4 text-xs text-[var(--color-muted)]">{i + 1}</span> {r.full_name}
-                    </Link>
-                    <span className="font-semibold text-[var(--color-heading)]">{r.total}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+const rank=(rows:LeaderRow[],index:number)=>index===0?1:rows.findIndex(r=>r.total===rows[index].total)+1;
+function Avatar({src,name,large=false}:{src:string|null;name:string;large?:boolean}){const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[src]);const url=safeImageUrl(src);return <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-surface-secondary)] text-[var(--color-muted)] ${large?"h-16 w-16 sm:h-20 sm:w-20":"h-10 w-10"}`}>{url&&!failed?<img src={url} alt="" className="h-full w-full object-cover" onError={()=>setFailed(true)}/>:name? <span className={large?"text-lg font-bold":"text-xs font-semibold"}>{name.split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span>:<UserRound size={18}/>}</div>;}
+function TeamLabel({r}:{r:LeaderRow}){return <span className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--color-muted)]">{safeImageUrl(r.team_logo)&&<img src={safeImageUrl(r.team_logo)} alt="" className="h-4 w-4 shrink-0 object-contain" onError={e=>{e.currentTarget.style.display="none";}}/>}<span className="truncate">{r.team}</span></span>;}
+export default function StatisticsPage(){
+ const {tournament}=useSiteContext();const config=getSportConfig(tournament.sport);
+ const [boards,setBoards]=useState<Board[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[updated,setUpdated]=useState<Date|null>(null),[category,setCategory]=useState("all"),[team,setTeam]=useState("all"),[search,setSearch]=useState(""),[expanded,setExpanded]=useState<Record<string,boolean>>({}),[revision,setRevision]=useState(0),[exporting,setExporting]=useState(false),[exportError,setExportError]=useState("");
+ useEffect(()=>{setCategory("all");setTeam("all");setSearch("");setExpanded({});setBoards([]);setUpdated(null);setLoading(true);},[tournament.id]);
+ useEffect(()=>{let active=true,busy=false;const load=async()=>{if(busy)return;busy=true;try{
+ const main=LEADERBOARDS_BY_SPORT[config.key]??LEADERBOARDS_BY_SPORT.football;
+ const labels=Object.fromEntries(main.map(m=>[m.statKey,m.label]));
+ const keys=Array.from(new Set([...main.map(m=>m.statKey),...Object.keys(config.statLabels)]));
+ const records:RawRow[]=[];
+ for(let offset=0;;offset+=1000){const {data,error}=await supabase.from("player_statistics").select("id, stat_key, stat_value, players!player_statistics_player_id_fkey!inner(id, full_name, photo_url, teams!players_team_id_fkey!inner(id, name, logo_url, tournament_id)), match_events!source_event_id(undone)").in("stat_key",keys).eq("players.teams.tournament_id",tournament.id).is("players.deleted_at",null).is("players.teams.deleted_at",null).order("id").range(offset,offset+999);if(error)throw error;records.push(...(data??[]) as unknown as RawRow[]);if((data??[]).length<1000)break;}
+ const maps=new Map<string,Map<string,LeaderRow>>();for(const row of records){if(row.match_events?.undone||!row.players?.teams)continue;const p=row.players,t=p.teams;const map=maps.get(row.stat_key)??new Map<string,LeaderRow>();const old=map.get(p.id);map.set(p.id,{player_id:p.id,full_name:p.full_name,photo_url:p.photo_url,team_id:t.id,team:t.name,team_logo:t.logo_url,total:(old?.total??0)+Number(row.stat_value||0)});maps.set(row.stat_key,map);}
+ const next=keys.map(statKey=>({statKey,label:labels[statKey]??config.statLabels[statKey],metric:config.statLabels[statKey]??statKey,rows:[...(maps.get(statKey)?.values()??[])].sort((a,b)=>b.total-a.total||a.full_name.localeCompare(b.full_name)||a.player_id.localeCompare(b.player_id))})).filter(b=>labels[b.statKey]||b.rows.length);
+ if(active){setBoards(next);setError("");setUpdated(new Date());}
+ }catch(e){if(active)setError((e as Error)?.message||"Could not load statistics");}finally{busy=false;if(active)setLoading(false);}};
+ void load();const timer=window.setInterval(load,20000);window.addEventListener("focus",load);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",load);};},[tournament.id,config,revision]);
+ const teams=useMemo(()=>Array.from(new Map(boards.flatMap(b=>b.rows.map(r=>[r.team_id,r.team] as const))).entries()).sort((a,b)=>a[1].localeCompare(b[1])),[boards]);
+ useEffect(()=>{if(category!=="all"&&!boards.some(b=>b.statKey===category))setCategory("all");if(team!=="all"&&!teams.some(([id])=>id===team))setTeam("all");},[boards,teams,category,team]);
+ const totalPlayers=new Set(boards.flatMap(b=>b.rows.map(r=>r.player_id))).size;
+ const visible=boards.filter(b=>category==="all"||category===b.statKey);
+ const filtered=(b:Board)=>b.rows.map((r,i)=>({...r,rank:rank(b.rows,i)})).filter(r=>(team==="all"||team===r.team_id)&&(!search||r.full_name.toLowerCase().includes(search.toLowerCase())||r.team.toLowerCase().includes(search.toLowerCase())));
+ const download=async()=>{setExporting(true);setExportError("");try{await saveReportPdf({title:"Tournament statistics",brand:tournament.name,logoUrl:tournament.logo_url,subtitle:config.label+(tournament.season?" | "+tournament.season:"")+" | Player leaderboards",filename:tournament.slug+"-statistics.pdf",summary:[{label:"Players with recorded statistics",value:String(totalPlayers)},{label:"Categories",value:String(visible.length)}],sections:visible.map(b=>({heading:b.label,headers:["Rank","Player","Team",b.metric],rows:filtered(b).map(r=>[r.rank,r.full_name,r.team,r.total]),numericColumns:[0,3]})),note:"Equal totals share the same rank. Rankings are based on recorded statistics; undone events are excluded."});}catch(e){setExportError((e as Error)?.message||"Could not generate report");}finally{setExporting(false);}};
+ if(loading)return <PageLoader label="Loading statistics..."/>;
+ return <div className="space-y-6 pb-4">
+ <header className="relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-7"><div className="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-[.08]" style={{background:"linear-gradient(125deg,transparent,var(--color-primary))"}}/><div className="relative flex flex-wrap items-start justify-between gap-4"><div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-muted)]"><BarChart3 size={15}/>{config.label} · {tournament.season||"Tournament"}</p><h1 className="mt-2 font-heading text-3xl font-extrabold text-[var(--color-heading)] sm:text-4xl">Statistics</h1><p className="mt-1 text-sm text-[var(--color-muted)]">Player rankings and performance across the competition.</p></div><button type="button" disabled={exporting||!boards.length||!!error} onClick={download} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-[var(--color-on-primary)] disabled:opacity-50"><Download size={17}/>{exporting?"Preparing…":"Download PDF"}</button></div><div className="relative mt-5 grid grid-cols-2 gap-3 sm:max-w-md"><div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-3"><p className="text-xs text-[var(--color-muted)]">Ranked players</p><p className="mt-1 font-heading text-2xl font-bold tabular-nums">{totalPlayers}</p></div><div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-3"><p className="text-xs text-[var(--color-muted)]">Stat categories</p><p className="mt-1 font-heading text-2xl font-bold tabular-nums">{boards.length}</p></div></div></header>
+ {exportError&&<p role="alert" className="text-sm text-[var(--color-danger)]">{exportError}</p>}{error&&<ErrorState message={error}/>}
+ <div className="space-y-3"><div className="flex flex-wrap gap-2" aria-label="Statistic categories">{[{statKey:"all",metric:"All categories"},...boards].map(b=><button type="button" key={b.statKey} onClick={()=>setCategory(b.statKey)} aria-pressed={category===b.statKey} className={`rounded-full border px-3.5 py-2 text-xs font-semibold sm:text-sm ${category===b.statKey?"border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]":"border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"}`}>{b.metric}</button>)}</div><div className="flex flex-wrap items-center gap-2"><label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5"><Search size={16} className="shrink-0 text-[var(--color-muted)]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search players" aria-label="Search players" className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label><select aria-label="Filter team" value={team} onChange={e=>setTeam(e.target.value)} className="max-w-[45%] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm"><option value="all">All teams</option>{teams.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select><button type="button" aria-label="Refresh statistics" onClick={()=>setRevision(n=>n+1)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]"><RefreshCw size={16}/></button></div></div>
+ <div className={`grid gap-5 ${category==="all"?"lg:grid-cols-2":""}`}>
+ {visible.map(b=>{const rows=filtered(b),leader=rows[0];const shown=expanded[b.statKey]?rows:rows.slice(0,10);return <section key={b.statKey} className="min-w-0 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]"><div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-4 sm:px-5"><div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--color-surface-secondary)] text-[var(--color-primary-ink)]"><Trophy size={18}/></span><div><h2 className="font-heading text-base font-bold text-[var(--color-heading)]">{b.label}</h2><p className="text-xs text-[var(--color-muted)]">{rows.length} players</p></div></div><Award size={18} className="text-[var(--color-muted)]"/></div>
+ {leader?<><Link to={`/tournament/${tournament.slug}/players/${leader.player_id}`} className="m-3 flex min-w-0 items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-3 sm:m-4 sm:p-4"><Avatar src={leader.photo_url} name={leader.full_name} large/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-[var(--color-primary-ink)]">Rank {leader.rank}</p><p className="truncate font-heading text-lg font-bold">{leader.full_name}</p><TeamLabel r={leader}/></div><div className="shrink-0 text-right"><p className="font-heading text-3xl font-extrabold tabular-nums">{leader.total}</p><p className="text-xs text-[var(--color-muted)]">{b.metric}</p></div></Link>
+ <div className="grid grid-cols-[32px_minmax(0,1fr)_auto] gap-2 border-y border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-muted)]"><span>#</span><span>Player / Team</span><span className="text-right">{b.metric}</span></div>
+ <ol className="divide-y divide-[var(--color-border)]">{shown.map(r=><li key={r.player_id}><Link to={`/tournament/${tournament.slug}/players/${r.player_id}`} className="grid min-h-[62px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 hover:bg-[var(--color-surface-secondary)]"><span className={`text-sm font-bold tabular-nums ${r.rank===1?"text-[var(--color-primary-ink)]":"text-[var(--color-muted)]"}`}>{r.rank}</span><span className="flex min-w-0 items-center gap-2"><Avatar src={r.photo_url} name={r.full_name}/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{r.full_name}</span><TeamLabel r={r}/></span></span><span className="flex items-center gap-2 font-heading text-base font-bold tabular-nums">{r.total}<ChevronRight size={14} className="text-[var(--color-muted)]"/></span></Link></li>)}</ol>{rows.length>10&&<button type="button" onClick={()=>setExpanded(s=>({...s,[b.statKey]:!s[b.statKey]}))} className="w-full border-t border-[var(--color-border)] py-3 text-sm font-semibold text-[var(--color-primary-ink)]">{expanded[b.statKey]?"Show top 10":`View all ${rows.length} players`}</button>}</>:<p className="p-8 text-center text-sm text-[var(--color-muted)]">{search||team!=="all"?"No matching players.":"No statistics recorded yet."}</p>}</section>;})}
+ </div><p className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]"><span className="h-2 w-2 rounded-full bg-[var(--color-primary)]"/>{updated?"Updated "+updated.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}):"Waiting for statistics"} · Equal totals share a rank.</p>
+ </div>;
 }

@@ -32,6 +32,7 @@ export default function LiveMatchPage() {
   const archived=!!tournamentAccess&&isTournamentArchive(tournamentAccess,now);
   const [tournamentName, setTournamentName] = useState("");
   const [tournamentSlug,setTournamentSlug]=useState("");
+  const [tournamentLogo,setTournamentLogo]=useState<string|null>(null);
   const [homeTeam, setHomeTeam] = useState<TeamInfo | null>(null);
   const [awayTeam, setAwayTeam] = useState<TeamInfo | null>(null);
   const [lineups, setLineups] = useState<LineupRow[]>([]);
@@ -54,7 +55,7 @@ export default function LiveMatchPage() {
 
   useEffect(()=>{
     if(!match?.tournament_id)return;let active=true;
-    const load=()=>supabase.from("tournaments").select("sport,name,slug,status,rental_ends_at").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentSlug(data.slug);setTournamentAccess(data);setNow(Date.now());}});
+    const load=()=>supabase.from("tournaments").select("sport,name,slug,status,rental_ends_at,logo_url").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentSlug(data.slug);setTournamentLogo(data.logo_url);setTournamentAccess(data);setNow(Date.now());}});
     void load();const timer=window.setInterval(load,15000);const channel=supabase.channel(`live-rental:${match.tournament_id}`).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${match.tournament_id}`},()=>void load()).subscribe();
     return()=>{active=false;window.clearInterval(timer);void supabase.removeChannel(channel);};
   },[match?.tournament_id]);
@@ -112,7 +113,7 @@ export default function LiveMatchPage() {
           data={{
             match, liveScore, events,
             homeTeamName: homeTeam?.name ?? "Home", awayTeamName: awayTeam?.name ?? "Away",
-            tournamentName, venueName: venueDetail?.name, attendance: match.attendance,
+            tournamentName, tournamentLogo, venueName: venueDetail?.name, attendance: match.attendance,
           }}
         />
       </div></section>

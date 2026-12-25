@@ -66,7 +66,7 @@ export default function PointsTablePage() {
           <ExportMenu
             rows={rows.map((r) => ({ team: r.teams?.name, played: r.played, won: r.won, drawn: r.drawn, lost: r.lost, gf: r.goals_for, ga: r.goals_against, gd: r.goal_difference, points: r.points }))}
             filenameBase="points-table"
-            pdfTitle="Points Table"
+            brand={tournaments.find(t=>t.id===selectedId)?.name} logoUrl={tournaments.find(t=>t.id===selectedId)?.logo_url} subtitle={tournaments.find(t=>t.id===selectedId)?.sport} pdfTitle="Points Table"
           />
         </div>
       </div>

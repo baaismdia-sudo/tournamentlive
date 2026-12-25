@@ -1,3 +1,4 @@
+import {reportDate} from "../../shared/utils/reportPdf";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -31,7 +32,7 @@ export default function ResultsPage() {
       <SectionHeading
         title="Results"
         subtitle="Completed matches"
-        action={<ExportMenu rows={matches.map((m) => ({ home: m.home?.name, away: m.away?.name, score: `${m.home_score}-${m.away_score}`, date: m.ended_at }))} filenameBase="results" pdfTitle={`${tournament.name} Results`} />}
+        action={<ExportMenu rows={matches.map((m) => ({ home: m.home?.name, away: m.away?.name, score: `${m.home_score}-${m.away_score}`, date: reportDate(m.ended_at,true) }))} filenameBase={tournament.slug+"-results"} pdfTitle="Match results" brand={tournament.name} logoUrl={tournament.logo_url} subtitle={tournament.season||tournament.sport} />}
       />
       {isLoading ? (
         <PageLoader label="Loading results..." />

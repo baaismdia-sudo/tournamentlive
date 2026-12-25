@@ -191,7 +191,7 @@ export default function MatchesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
         <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={(id) => { setPage(1); setSelectedId(id); }} />
         {statusFilter&&<button className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold" onClick={()=>{setPage(1);setParams(p=>{const next=new URLSearchParams(p);next.delete("matchStatus");return next;});}}>Upcoming only · Show all</button>}
-        <ExportMenu rows={rows.map((m) => ({ home: teamName(m.home_team_id), away: teamName(m.away_team_id), venue: m.venue, scheduled_at: m.scheduled_at, status: m.status, home_score: m.home_score, away_score: m.away_score }))} filenameBase="matches-export" pdfTitle="Matches" />
+        <ExportMenu rows={rows.map((m) => ({ home: teamName(m.home_team_id), away: teamName(m.away_team_id), venue: m.venue, scheduled_at: m.scheduled_at, status: m.status, home_score: m.home_score, away_score: m.away_score }))} filenameBase="matches-export" brand={tournaments.find(t=>t.id===selectedId)?.name} logoUrl={tournaments.find(t=>t.id===selectedId)?.logo_url} subtitle={tournaments.find(t=>t.id===selectedId)?.sport} pdfTitle="Matches" />
       </div>
       <AdminDataTable
         title="Matches"

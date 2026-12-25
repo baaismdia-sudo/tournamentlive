@@ -251,7 +251,7 @@ export default function PlayersPage() {
           )}
         </div>
         <div className="flex gap-2">
-          <ExportMenu rows={rows.map((p) => ({ full_name: p.full_name, nickname: p.nickname, jersey_number: p.jersey_number, position: p.position, role: p.role, nationality: p.nationality, city: p.city, height_cm: p.height_cm, weight_kg: p.weight_kg }))} filenameBase="players-export" pdfTitle="Players" />
+          <ExportMenu rows={rows.map((p) => ({ full_name: p.full_name, nickname: p.nickname, jersey_number: p.jersey_number, position: p.position, role: p.role, nationality: p.nationality, city: p.city, height_cm: p.height_cm, weight_kg: p.weight_kg }))} filenameBase="players-export" brand={tournaments.find(t=>t.id===selectedId)?.name} logoUrl={tournaments.find(t=>t.id===selectedId)?.logo_url} subtitle={tournaments.find(t=>t.id===selectedId)?.sport} pdfTitle="Players" />
           <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium hover:bg-[var(--color-surface-secondary)]">
             <Upload size={15} /> Import CSV
           </button>

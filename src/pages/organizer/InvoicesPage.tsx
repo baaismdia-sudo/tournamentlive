@@ -1,3 +1,4 @@
+import {saveReportPdf,reportDate} from "../../shared/utils/reportPdf";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
@@ -10,7 +11,7 @@ interface Invoice {
 }
 
 function formatCurrency(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(cents / 100);
 }
 
 export default function InvoicesPage() {
@@ -27,31 +28,11 @@ export default function InvoicesPage() {
     });
   }, []);
 
+  const [downloading,setDownloading]=useState<string|null>(null);
   const downloadInvoice = async (inv: Invoice) => {
-    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-    const doc = new jsPDF();
-    doc.setFontSize(16);
-    doc.text("Invoice", 14, 16);
-    doc.setFontSize(10);
-    doc.text(`Invoice #: ${inv.invoice_number}`, 14, 26);
-    doc.text(`Customer: ${profile?.full_name ?? "—"}`, 14, 32);
-    doc.text(`Plan: ${inv.plan_name}`, 14, 38);
-    doc.text(`Issue date: ${inv.issue_date}`, 14, 44);
-    if (inv.due_date) doc.text(`Due date: ${inv.due_date}`, 14, 50);
-
-    autoTable(doc, {
-      startY: 58,
-      head: [["Description", "Amount"]],
-      body: [
-        ["Plan amount", formatCurrency(inv.amount_cents, inv.currency)],
-        ["Discount", `- ${formatCurrency(inv.discount_cents, inv.currency)}`],
-        ["GST", formatCurrency(inv.gst_cents, inv.currency)],
-        ["Total", formatCurrency(inv.total_cents, inv.currency)],
-      ],
-      styles: { fontSize: 10 },
-      headStyles: { fillColor: [79, 70, 229] },
-    });
-    doc.save(`${inv.invoice_number}.pdf`);
+    setDownloading(inv.id);
+    const money=(cents:number)=>inv.currency+" "+(cents/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+    try{await saveReportPdf({title:"Invoice",brand:"Scorio",logoUrl:"/brand/scorio-app-icon-512.png",subtitle:"Invoice "+inv.invoice_number,filename:inv.invoice_number+".pdf",summary:[{label:"Invoice number",value:inv.invoice_number},{label:"Billing status",value:inv.status.replace(/_/g," ").toUpperCase()},{label:"Customer",value:profile?.full_name??"—"},{label:"Rental plan",value:inv.plan_name},{label:"Issued on",value:reportDate(inv.issue_date)},{label:"Due on",value:reportDate(inv.due_date)},{label:"Invoice total",value:money(inv.total_cents)}],sections:[{heading:"Billing breakdown",headers:["Description","Amount ("+inv.currency+")"],rows:[["Plan amount",money(inv.amount_cents)],["Discount",money(-inv.discount_cents)],["GST",money(inv.gst_cents)],["Total",money(inv.total_cents)]],numericColumns:[1]}],note:"Generated from the recorded invoice. Refer to the billing status above for payment confirmation."});}catch(e){setError(e instanceof Error?e.message:"Could not generate invoice");}finally{setDownloading(null);}
   };
 
   const columns: Column<Invoice>[] = [
@@ -60,7 +41,7 @@ export default function InvoicesPage() {
     { header: "Date", render: (i) => new Date(i.issue_date).toLocaleDateString() },
     { header: "Total", render: (i) => formatCurrency(i.total_cents, i.currency) },
     { header: "Status", render: (i) => <span className="capitalize">{i.status}</span> },
-    { header: "Download", render: (i) => <button onClick={() => downloadInvoice(i)} className="flex items-center gap-1 text-[var(--color-primary-ink)] hover:underline"><Download size={13} /> PDF</button> },
+    { header: "Download", render: (i) => <button disabled={downloading!==null} onClick={() => downloadInvoice(i)} className="flex items-center gap-1 text-[var(--color-primary-ink)] hover:underline"><Download size={13} /> {downloading===i.id?"Preparing…":"PDF"}</button> },
   ];
 
   return (

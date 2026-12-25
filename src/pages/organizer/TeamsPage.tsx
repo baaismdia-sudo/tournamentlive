@@ -166,7 +166,7 @@ export default function TeamsPage() {
       <title>Teams · Scorio</title>
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
         <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={(id) => { setPage(1); setSelectedId(id); }} />
-        <ExportMenu rows={rows.map((t) => ({ name: t.name, short_name: t.short_name, manager: t.manager_name, coach: t.coach_name, status: t.status, home_ground: t.home_ground, founded_year: t.founded_year }))} filenameBase="teams-export" pdfTitle="Teams" />
+        <ExportMenu rows={rows.map((t) => ({ name: t.name, short_name: t.short_name, manager: t.manager_name, coach: t.coach_name, status: t.status, home_ground: t.home_ground, founded_year: t.founded_year }))} filenameBase="teams-export" brand={tournaments.find(t=>t.id===selectedId)?.name} logoUrl={tournaments.find(t=>t.id===selectedId)?.logo_url} subtitle={tournaments.find(t=>t.id===selectedId)?.sport} pdfTitle="Teams" />
       </div>
       <AdminDataTable title="Teams" description="Teams registered for the selected tournament." columns={columns} rows={rows} isLoading={isLoading} error={error} search={search} onSearchChange={(v) => { setPage(1); setSearch(v); }} onCreate={openCreate} onEdit={openEdit} onDelete={archive} page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage} emptyLabel="No teams yet" />
 
