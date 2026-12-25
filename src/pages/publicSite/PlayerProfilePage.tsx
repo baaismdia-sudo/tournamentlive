@@ -1,3 +1,4 @@
+import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -34,7 +35,7 @@ export default function PublicPlayerProfilePage() {
     Promise.all([
       supabase.from("players").select("id,full_name,nickname,photo_url,jersey_number,position,role,date_of_birth,nationality,city,height_cm,weight_kg,is_captain,is_vice_captain,awards,teams!players_team_id_fkey!inner(name,tournament_id)").eq("teams.tournament_id", tournament.id).eq("id", playerId).is("deleted_at",null).maybeSingle(),
       supabase.from("player_statistics").select("stat_key, stat_value, match_events!source_event_id(undone)").eq("player_id", playerId),
-    ]).then(([playerRes, statsRes]) => {
+    ]).then(async ([playerRes, statsRes]) => {
       if (!active) return;
       if (playerRes.error) setLoadError(playerRes.error.message);
       if (statsRes.error) setStatError(statsRes.error.message);
@@ -44,7 +45,8 @@ export default function PublicPlayerProfilePage() {
         if (r.match_events?.undone) return;
         totals[r.stat_key] = (totals[r.stat_key] ?? 0) + r.stat_value;
       });
-      setStats(totals);
+      if(tournament.sport.toLowerCase()==="cricket"){try{for(const r of await loadCricketStats(tournament.id))if(r.players.id===playerId)totals[r.stat_key]=(totals[r.stat_key]??0)+r.stat_value;}catch(e){if(active)setStatError((e as Error).message);}}
+      if(!active)return;setStats(totals);
       setIsLoading(false);
     });
     return () => { active = false; };

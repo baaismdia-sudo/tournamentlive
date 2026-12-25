@@ -70,7 +70,7 @@ export function resolveSections(value: unknown): HomepageSection[] {
 export function isTournamentArchive(t:{status:string;rental_ends_at?:string|null},now=Date.now()){return t.status==="archived"||Boolean(t.rental_ends_at&&new Date(t.rental_ends_at).getTime()<=now);}
 
 export const PUBLIC_PAGES = [
-  ["home","Home"],["live","Live Scores"],["fixtures","Fixtures"],["results","Results"],["points-table","Points Table"],["teams","Teams"],["players","Players"],["statistics","Statistics"],["gallery","Gallery"],["sponsors","Sponsors"],["news","News"],["about","About"],["contact","Contact"]
+  ["home","Home"],["live","Live Scores"],["fixtures","Fixtures"],["results","Results"],["points-table","Points Table"],["teams","Teams"],["players","Players"],["statistics","Statistics"],["downloads","Downloads"],["gallery","Gallery"],["sponsors","Sponsors"],["news","News"],["about","About"],["contact","Contact"]
 ] as const;
 export type StudioNav = {key:string;label:string;visible:boolean};
 export type StudioPage = {title?:string;intro?:string};

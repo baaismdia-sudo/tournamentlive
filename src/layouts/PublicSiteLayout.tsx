@@ -4,7 +4,6 @@ import { Menu, X, Sun, Moon, Search, Trophy, Radio, Archive as ArchiveIcon } fro
 import { useTournamentSite } from "../features/publicSite/hooks/useTournamentSite";
 import { usePublicSiteTheme } from "../features/publicSite/hooks/usePublicSiteTheme";
 import { PageLoader } from "../components/ui/LoadingSpinner";
-import { ErrorState } from "../components/ui/ErrorState";
 import { Seo } from "../components/seo/Seo";
 import { FloatingWhatsAppButton } from "../pages/publicSite/ContactPage";
 import { getDesign, getStudio, getStudioNav, getFooterLinks, publicPageUrl, safeImageUrl, isTournamentArchive } from "../features/publicSite/design";
@@ -85,7 +84,7 @@ export default function PublicSiteLayout() {
   if (notFound || !tournament) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
-        <ErrorState title="Tournament not found" message="This tournament site doesn't exist or isn't published yet." />
+        <div className="max-w-md rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center"><Trophy className="mx-auto mb-4 text-[var(--color-primary-ink)]" size={44}/><h1 className="font-heading text-2xl font-bold">Tournament access unavailable</h1><p className="mt-3 text-sm text-[var(--color-muted)]">This site requires an active Scorio rental and publication, or it may be paused or unavailable. Contact the organizer for access.</p><Link to="/" className="mt-5 inline-block rounded-lg bg-[var(--color-primary)] px-4 py-2 font-semibold text-[var(--color-on-primary)]">Explore Scorio</Link></div>
       </div>
     );
   }

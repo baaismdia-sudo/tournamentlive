@@ -1,3 +1,5 @@
+import {QualificationBuilder} from "../../features/organizer/components/QualificationBuilder";
+import {downloadFixturePoster} from "../../shared/utils/fixturePoster";
 import { useEffect, useState } from "react";
 import { Shuffle } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
@@ -22,6 +24,7 @@ const emptyForm = { round_name: "", scheduled_at: "", venue: "" };
 
 export default function FixturesPage() {
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  const [posterBusy,setPosterBusy]=useState(false);
   const [teams, setTeams] = useState<TeamOption[]>([]);
   const [rows, setRows] = useState<Fixture[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,22 +57,23 @@ export default function FixturesPage() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      await supabase.from("fixtures").insert({
+      const {error}=await supabase.from("fixtures").insert({
         tournament_id: selectedId,
         round_name: form.round_name,
         scheduled_at: form.scheduled_at || null,
         venue: form.venue || null,
       });
+      if(error)throw error;
       setDrawerOpen(false);
       setForm(emptyForm);
       load();
-    } finally {
+    } catch(e){setError((e as Error).message);} finally {
       setIsSaving(false);
     }
   };
 
   const remove = async (f: Fixture) => {
-    await supabase.from("fixtures").delete().eq("id", f.id);
+    const {error}=await supabase.from("fixtures").delete().eq("id", f.id);if(error){setError(error.message);return;}
     load();
   };
 
@@ -82,6 +86,7 @@ export default function FixturesPage() {
    */
   const generateRoundRobin = async () => {
     if (teams.length < 2) return;
+    if(rows.length){setError("Rounds already exist. Use qualification builder to create the next round.");return;}
     setIsGenerating(true);
     try {
       const ids = [...teams.map((t) => t.id)];
@@ -117,9 +122,9 @@ export default function FixturesPage() {
         away_team_id: mp.away,
         status: "scheduled",
       }));
-      await supabase.from("matches").insert(matchInserts);
+      const {error:matchError}=await supabase.from("matches").insert(matchInserts);if(matchError)throw matchError;
       load();
-    } finally {
+    } catch(e){setError((e as Error).message);} finally {
       setIsGenerating(false);
     }
   };
@@ -147,6 +152,8 @@ export default function FixturesPage() {
           Auto-generate round robin
         </button>
       </div>
+      <QualificationBuilder key={selectedId} tournamentId={selectedId} teams={teams} onCreated={load}/>
+      <div className="mx-6 mt-4"><button disabled={posterBusy} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold" onClick={async()=>{setPosterBusy(true);setError(null);try{const {data,error}=await supabase.from("matches").select("id,status,round,scheduled_at,venue,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url)").eq("tournament_id",selectedId).order("scheduled_at");if(error)throw error;const matches=(data??[]) as unknown as import("../../shared/utils/fixturePoster").PosterMatch[];if(!matches.length)throw new Error("No matches to export");for(let i=0;i<matches.length;i+=12)await downloadFixturePoster(tournaments.find(t=>t.id===selectedId)?.name??"Tournament",matches.slice(i,i+12),"fixtures-"+(i/12+1));}catch(e){setError((e as Error).message);}finally{setPosterBusy(false);}}}>{posterBusy?"Preparing…":"Download fixture posters (PNG)"}</button></div>
       <AdminDataTable
         title="Fixtures"
         description="Rounds for the selected tournament. Matches within each round are managed from Matches."

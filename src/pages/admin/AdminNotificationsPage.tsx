@@ -38,6 +38,9 @@ export default function AdminNotificationsPage() {
   const [body, setBody] = useState("");
   const [type, setType] = useState("info");
   const [target, setTarget] = useState("organizer");
+  const [people,setPeople]=useState<{id:string;full_name:string;phone:string|null}[]>([]);
+  const [person,setPerson]=useState("");
+  useEffect(()=>{supabase.from("profiles").select("id,full_name,phone,roles!inner(name)").eq("roles.name","organizer").eq("status","active").is("deleted_at",null).order("full_name").then(({data})=>setPeople(data??[]));},[]);
   const [linkUrl, setLinkUrl] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export default function AdminNotificationsPage() {
     setIsSending(true);
 
     const recipientQuery =
-      target === "__all__"
+      target === "__person__" ? supabase.from("profiles").select("id").eq("id",person) : target === "__all__"
         ? supabase.from("profiles").select("id")
         : supabase.from("profiles").select("id, roles!inner(name)").eq("roles.name", target);
     const { data: recipients, error: recErr } = await recipientQuery;
@@ -123,9 +126,10 @@ export default function AdminNotificationsPage() {
 
           <label className="mb-1.5 block text-sm font-medium">Send to</label>
           <select value={target} onChange={(e) => setTarget(e.target.value)} className="mb-4 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-primary)]">
-            {TARGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            <option value="__person__">Specific organizer</option>{TARGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
 
+          {target==="__person__"&&<select value={person} onChange={e=>setPerson(e.target.value)} className="mb-4 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm"><option value="">Choose organizer</option>{people.map(p=><option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
           <label className="mb-1.5 block text-sm font-medium">Type</label>
           <select value={type} onChange={(e) => setType(e.target.value)} className="mb-4 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-primary)]">
             {Object.keys(TYPE_STYLE).map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
@@ -140,9 +144,10 @@ export default function AdminNotificationsPage() {
           <label className="mb-1.5 block text-sm font-medium">Link (optional)</label>
           <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://..." className="mb-5 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-primary)]" />
 
-          <button onClick={send} disabled={isSending} className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] disabled:opacity-50">
+          <button onClick={send} disabled={isSending||(target==="__person__"&&!person)} className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] disabled:opacity-50">
             {isSending ? "Sending..." : "Send notification"}
           </button>
+          {target==="__person__"&&person&&body.trim()&&(()=>{const phone=people.find(p=>p.id===person)?.phone?.replace(/\D/g,"")??"";return phone.length>=10?<a className="mt-3 block rounded-lg border border-[var(--color-border)] p-3 text-center text-sm font-semibold" href={`https://wa.me/${phone.length===10?"91"+phone:phone}?text=${encodeURIComponent(title+"\n"+body+"\n— Scorio")}`} target="_blank" rel="noreferrer">Open WhatsApp draft (send manually)</a>:<p className="mt-2 text-xs text-[var(--color-muted)]">No phone number recorded for this organizer.</p>;})()}
         </div>
 
         <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">

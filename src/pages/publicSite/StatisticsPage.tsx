@@ -1,3 +1,4 @@
+import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import {useEffect,useMemo,useState} from "react";
 import {Link} from "react-router-dom";
 import {Award,BarChart3,ChevronRight,Download,RefreshCw,Search,Trophy,UserRound} from "lucide-react";
@@ -33,6 +34,7 @@ export default function StatisticsPage(){
  const keys=Array.from(new Set([...main.map(m=>m.statKey),...Object.keys(config.statLabels)]));
  const records:RawRow[]=[];
  for(let offset=0;;offset+=1000){const {data,error}=await supabase.from("player_statistics").select("id, stat_key, stat_value, players!player_statistics_player_id_fkey!inner(id, full_name, photo_url, teams!players_team_id_fkey!inner(id, name, logo_url, tournament_id)), match_events!source_event_id(undone)").in("stat_key",keys).eq("players.teams.tournament_id",tournament.id).is("players.deleted_at",null).is("players.teams.deleted_at",null).order("id").range(offset,offset+999);if(error)throw error;records.push(...(data??[]) as unknown as RawRow[]);if((data??[]).length<1000)break;}
+ if(config.key==="cricket"){const derived=await loadCricketStats(tournament.id);records.push(...derived as unknown as RawRow[]);}
  const maps=new Map<string,Map<string,LeaderRow>>();for(const row of records){if(row.match_events?.undone||!row.players?.teams)continue;const p=row.players,t=p.teams;const map=maps.get(row.stat_key)??new Map<string,LeaderRow>();const old=map.get(p.id);map.set(p.id,{player_id:p.id,full_name:p.full_name,photo_url:p.photo_url,team_id:t.id,team:t.name,team_logo:t.logo_url,total:(old?.total??0)+Number(row.stat_value||0)});maps.set(row.stat_key,map);}
  const next=keys.map(statKey=>({statKey,label:labels[statKey]??config.statLabels[statKey],metric:config.statLabels[statKey]??statKey,rows:[...(maps.get(statKey)?.values()??[])].sort((a,b)=>b.total-a.total||a.full_name.localeCompare(b.full_name)||a.player_id.localeCompare(b.player_id))})).filter(b=>labels[b.statKey]||b.rows.length);
  if(active){setBoards(next);setError("");setUpdated(new Date());}

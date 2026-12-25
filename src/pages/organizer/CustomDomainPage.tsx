@@ -19,6 +19,8 @@ interface CustomDomain {
 
 export default function CustomDomainPage() {
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  const selected=tournaments.find(t=>t.id===selectedId);
+  const shareable=!!(selected?.is_public&&selected.subscription_id&&["active","expiring"].includes(selected.status)&&selected.rental_ends_at&&Date.parse(selected.rental_ends_at)>Date.now());
   const selectedSlug = tournaments.find((t) => t.id === selectedId)?.slug ?? "";
   const [domain, setDomain] = useState<CustomDomain | null>(null);
   const [newDomain, setNewDomain] = useState("");
@@ -73,13 +75,13 @@ export default function CustomDomainPage() {
       ) : (
         <>
           <section className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <h2 className="font-heading text-sm font-semibold text-[var(--color-heading)]">Free public website</h2>
+            <h2 className="font-heading text-sm font-semibold text-[var(--color-heading)]">Public tournament website</h2>
             <p className="mt-1 text-xs text-[var(--color-muted)]">
-              Included free with your plan — no domain purchase needed.
+              Included with an active rental — no domain purchase needed.
             </p>
             <p className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text)]">
               {selectedSlug ? getTournamentUrl(selectedSlug) : "Not set"}
-              {selectedSlug && (
+              {selectedSlug && shareable && (
                 <button onClick={() => navigator.clipboard.writeText(getTournamentUrl(selectedSlug))} aria-label="Copy link" className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]">
                   <Copy size={14} />
                 </button>

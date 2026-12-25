@@ -10,7 +10,7 @@ interface SubscriptionRow {
   status: "trialing" | "active" | "past_due" | "cancelled" | "expired";
   starts_at: string;
   ends_at: string | null;
-  auto_renew: boolean;
+  auto_renew: boolean; paused_at?:string|null;
   tournament_id:string|null; tournament:{name:string}|null;plan_name_snapshot:string|null;price_cents_snapshot:number|null;currency_snapshot:string|null;duration_snapshot:string|null;
   organizer: { full_name: string; email: string } | null;
   plan: { name: string; price_cents: number; currency: string; duration: string } | null;
@@ -51,7 +51,7 @@ export default function AdminSubscriptionsPage() {
     let query = supabase
       .from("subscriptions")
       .select(
-        "id,status,starts_at,ends_at,auto_renew,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,tournament:tournaments!subscriptions_tournament_id_fkey(name),organizer:profiles(full_name,email),plan:rental_plans(name,price_cents,currency,duration)",
+        "id,status,starts_at,ends_at,auto_renew,paused_at,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,tournament:tournaments!subscriptions_tournament_id_fkey(name),organizer:profiles(full_name,email),plan:rental_plans(name,price_cents,currency,duration)",
         { count: "exact" }
       )
       .order("starts_at", { ascending: false })
@@ -80,11 +80,12 @@ export default function AdminSubscriptionsPage() {
   };
 
   const [busy,setBusy] = useState("");
-  const act = async (row:SubscriptionRow, kind:"extend"|"suspend"|"resume"|"cancel") => {
+  const act = async (row:SubscriptionRow, kind:"extend"|"suspend"|"pause"|"resume"|"cancel") => {
     if(busy)return;
     let args:Record<string,unknown>={p_subscription_id:row.id};
     if(kind==="extend"){const v=window.prompt("Extend the latest rental by how many days?","7");if(v===null)return;const days=Number(v);if(!Number.isInteger(days)||days<1||days>3650){notify("Enter a valid number of days.");return;}args.p_days=days;}
     if(kind==="cancel"){const reason=window.prompt("Reason for cancelling this rental (no automatic refund):");if(reason===null)return;args.p_reason=reason;}
+    if(kind==="pause"&&!window.confirm("Pause rental now? Remaining time will be preserved."))return;
     if(kind==="suspend"&&!window.confirm("Suspend this rental and restrict access?"))return;
     setBusy(row.id);try{const {error}=await supabase.rpc(`admin_${kind}_subscription`,args);if(error)throw error;notify("Rental updated.");await load();}catch(err){notify(getErrorMessage(err));}finally{setBusy("");}
   };
@@ -112,7 +113,7 @@ export default function AdminSubscriptionsPage() {
       header: "Status",
       render: (r) => (
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[r.status]}`}>
-          {rentalStatus(r.status,r.starts_at,r.ends_at??"")}
+          {r.paused_at&&r.status==="past_due"?"Paused":rentalStatus(r.status,r.starts_at,r.ends_at??"")}
         </span>
       ),
     },
@@ -124,6 +125,7 @@ export default function AdminSubscriptionsPage() {
       render: (r) => (
         <div className="flex flex-wrap gap-2 text-xs font-medium">
           {r.tournament_id&&["active","trialing","expired"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"extend")} className="text-[var(--color-primary-ink)] hover:underline">Extend</button>}
+          {r.status==="active"&&r.tournament_id&&<button disabled={busy===r.id} onClick={()=>act(r,"pause")} className="text-[var(--color-warning)] hover:underline">Pause time</button>}
           {["active","trialing"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"suspend")} className="text-[var(--color-warning)] hover:underline">Suspend</button>}
           {r.status==="past_due"&&<button disabled={busy===r.id} onClick={()=>act(r,"resume")} className="text-[var(--color-success)] hover:underline">Resume</button>}
           {["active","trialing","past_due"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"cancel")} className="text-[var(--color-danger)] hover:underline">Cancel</button>}

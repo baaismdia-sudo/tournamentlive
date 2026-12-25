@@ -1,3 +1,4 @@
+import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -25,13 +26,15 @@ export default function HomePage() {
     let active = true;
     const load = async () => {
       const config = LEADERBOARDS_BY_SPORT[getSportConfig(tournament.sport).key] ?? [];
+      const cricketStats=getSportConfig(tournament.sport).key==="cricket"?await loadCricketStats(tournament.id):[];
       const [standingsRes, roundsRes, ...boards] = await Promise.all([
-        supabase.from("standings").select("id,rank,played,won,lost,points,teams(name,logo_url),groups(name)").eq("tournament_id",tournament.id).order("rank",{ascending:true,nullsFirst:false}).limit(8),
+        supabase.from("standings").select("id,rank,played,won,drawn,lost,goal_difference,points,teams(name,logo_url),groups(name)").eq("tournament_id",tournament.id).order("rank",{ascending:true,nullsFirst:false}).limit(8),
         supabase.from("fixtures").select("id,round_name,scheduled_at").eq("tournament_id",tournament.id).order("scheduled_at",{ascending:true,nullsFirst:false}).limit(8),
         ...config.map(async cfg => {
           const {data} = await supabase.from("player_statistics").select("stat_value,players!player_statistics_player_id_fkey!inner(id,full_name,teams!players_team_id_fkey!inner(tournament_id)),match_events!source_event_id(undone)").eq("stat_key",cfg.statKey).eq("players.teams.tournament_id",tournament.id);
           const totals = new Map<string,{player_id:string;full_name:string;total:number}>();
-          for (const row of (data ?? []) as unknown as {stat_value:number;players:{id:string;full_name:string};match_events:{undone:boolean}|null}[]) {
+          const derived=cricketStats.filter(r=>r.stat_key===cfg.statKey);
+          for (const row of [...(data ?? []),...derived] as unknown as {stat_value:number;players:{id:string;full_name:string};match_events:{undone:boolean}|null}[]) {
             if (row.match_events?.undone || !row.players) continue;
             totals.set(row.players.id,{player_id:row.players.id,full_name:row.players.full_name,total:(totals.get(row.players.id)?.total??0)+row.stat_value});
           }
@@ -43,8 +46,8 @@ export default function HomePage() {
       if(!roundsRes.error)setRounds(roundsRes.data??[]);
       setLeaders(boards);
     };
-    void load();
-    const timer=window.setInterval(load,30000);
+    const refresh=()=>load().catch(()=>{});void refresh();
+    const timer=window.setInterval(refresh,30000);
     return()=>{active=false;window.clearInterval(timer);};
   },[tournament.id,tournament.sport]);
   useEffect(() => {

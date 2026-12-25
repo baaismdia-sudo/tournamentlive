@@ -66,6 +66,7 @@ export default function MyTournamentsPage() {
   };
 
   const share = (row: TournamentRow) => {
+    if(!row.is_public||!row.subscription_id||!["active","expiring"].includes(row.status)||!row.rental_ends_at||new Date(row.rental_ends_at)<=new Date()){setToast("An active rental and published site are required to share.");setTimeout(()=>setToast(null),3000);return;}
     const url = getTournamentUrl(row.slug);
     navigator.clipboard.writeText(url);
     setToast(`Link copied: ${url}`);

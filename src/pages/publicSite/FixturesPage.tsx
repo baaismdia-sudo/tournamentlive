@@ -1,51 +1,20 @@
-import { useEffect, useState } from "react";
-import { supabase } from "../../lib/supabaseClient";
-import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
-import { SectionHeading } from "../../features/publicSite/components/FadeInSection";
-import { MatchCard } from "../../features/publicSite/components/MatchCard";
-import { PageLoader } from "../../components/ui/LoadingSpinner";
-import { EmptyState } from "../../features/admin/components/EmptyState";
-import { CalendarDays } from "lucide-react";
-
-export default function FixturesPage() {
-  const { tournament } = useSiteContext();
-  const [matches, setMatches] = useState<any[]>([]);
-  const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
-  const [teamFilter, setTeamFilter] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    supabase
-      .from("matches")
-      .select("id, status, scheduled_at, venue, home_score, away_score, home_team_id, away_team_id, home:teams!matches_home_team_id_fkey(name, logo_url), away:teams!matches_away_team_id_fkey(name, logo_url)")
-      .eq("tournament_id", tournament.id)
-      .eq("status", "scheduled")
-      .order("scheduled_at")
-      .then(({ data }) => {
-        setMatches(data ?? []);
-        setIsLoading(false);
-      });
-    supabase.from("teams").select("id, name").eq("tournament_id", tournament.id).is("deleted_at", null).then(({ data }) => setTeams(data ?? []));
-  }, [tournament.id]);
-
-  const filtered = teamFilter ? matches.filter((m) => m.home_team_id === teamFilter || m.away_team_id === teamFilter) : matches;
-
-  return (
-    <div>
-      <SectionHeading title="Fixtures" subtitle="Upcoming matches" />
-      {teams.length > 0 && (
-        <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]">
-          <option value="">All teams</option>
-          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      )}
-      {isLoading ? (
-        <PageLoader label="Loading fixtures..." />
-      ) : filtered.length === 0 ? (
-        <EmptyState icon={CalendarDays} title="No upcoming fixtures" />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">{filtered.map((m) => <MatchCard key={m.id} match={m} />)}</div>
-      )}
-    </div>
-  );
+import {useEffect,useState} from "react";
+import {CalendarDays,Download,ImageDown} from "lucide-react";
+import {supabase} from "../../lib/supabaseClient";
+import {useSiteContext} from "../../features/publicSite/hooks/useSiteContext";
+import {MatchCard} from "../../features/publicSite/components/MatchCard";
+import {PageLoader} from "../../components/ui/LoadingSpinner";
+import {ExportMenu} from "../../features/shared/components/ExportMenu";
+import {downloadFixturePoster,type PosterMatch} from "../../shared/utils/fixturePoster";
+export default function FixturesPage(){
+ const {tournament,theme}=useSiteContext();const [matches,setMatches]=useState<any[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[round,setRound]=useState(""),[team,setTeam]=useState(""),[status,setStatus]=useState("upcoming"),[busy,setBusy]=useState(false);
+ useEffect(()=>{let active=true;const load=async()=>{const {data,error}=await supabase.from("matches").select("id,round,status,scheduled_at,venue,home_score,away_score,home_team_id,away_team_id,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url),fixtures(round_name)").eq("tournament_id",tournament.id).order("scheduled_at",{ascending:true});if(active){setError(error?.message??"");setMatches(data??[]);setLoading(false);}};setLoading(true);setRound("");setTeam("");void load();const timer=setInterval(load,20000);return()=>{active=false;clearInterval(timer);};},[tournament.id]);
+ const roundName=(m:any)=>m.round||m.fixtures?.round_name||"Unassigned";
+ const rounds=[...new Set(matches.map(roundName))];const teams=[...new Set(matches.flatMap(m=>[m.home?.name,m.away?.name]).filter(Boolean))];
+ const filtered=matches.filter(m=>(!round||roundName(m)===round)&&(!team||m.home?.name===team||m.away?.name===team)&&(status==="all"||status==="completed"&&m.status==="completed"||status==="upcoming"&&["scheduled","pending","postponed"].includes(m.status)));
+ const poster=async(rows:PosterMatch[])=>{setBusy(true);setError("");try{for(let i=0;i<rows.length;i+=12)await downloadFixturePoster(tournament.name,rows.slice(i,i+12),tournament.slug+"-fixtures-"+(i/12+1),theme?.primary_color);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ return <div className="space-y-6"><header className="relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6"><div className="absolute inset-y-0 right-0 w-1/2 opacity-10" style={{background:"linear-gradient(125deg,transparent,var(--color-primary))"}}/><div className="relative"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--color-muted)]"><CalendarDays size={16}/> {tournament.sport}</p><h1 className="mt-2 font-heading text-3xl font-bold">Fixtures</h1><p className="mt-1 text-sm text-[var(--color-muted)]">Match schedule · {matches.length} matches</p><div className="mt-4 flex flex-wrap gap-2"><button disabled={busy||!filtered.length} onClick={()=>poster(filtered.map(m=>({...m,round:roundName(m)})))} className="flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50"><ImageDown size={17}/>{busy?"Preparing…":"Fixture posters"}</button><ExportMenu rows={filtered.map(m=>({round:roundName(m),home:m.home?.name,away:m.away?.name,date:m.scheduled_at?new Date(m.scheduled_at).toLocaleString():"TBC",venue:m.venue,status:m.status}))} filenameBase={tournament.slug+"-fixtures"} pdfTitle="Fixtures" brand={tournament.name} logoUrl={tournament.logo_url}/></div></div></header>
+ <div className="flex flex-wrap gap-2">{[["upcoming","Upcoming"],["completed","Completed"],["all","All matches"]].map(([k,label])=><button key={k} onClick={()=>setStatus(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${status===k?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"border border-[var(--color-border)]"}`}>{label}</button>)}</div>
+ <div className="grid grid-cols-2 gap-2">{[[round,setRound,rounds,"All rounds"],[team,setTeam,teams,"All teams"]].map(([v,set,opts,label],i)=><select key={i} aria-label={String(label)} value={v as string} onChange={e=>(set as (s:string)=>void)(e.target.value)} className="min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm"><option value="">{String(label)}</option>{(opts as string[]).map(o=><option key={o}>{o}</option>)}</select>)}</div>
+ {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}{loading?<PageLoader/>:!filtered.length?<p className="rounded-xl border border-[var(--color-border)] p-6 text-center text-[var(--color-muted)]">No matches in this selection. Choose All matches to see the full schedule.</p>:rounds.filter(r=>filtered.some(m=>roundName(m)===r)).map(r=><section key={r}><h2 className="mb-3 border-l-4 border-[var(--color-primary)] pl-3 font-heading text-xl font-bold">{r}</h2><div className="grid gap-3 lg:grid-cols-2">{filtered.filter(m=>roundName(m)===r).map(m=><article key={m.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]"><MatchCard match={m}/><div className="flex items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--color-muted)]"><span>{m.venue||"Venue TBC"}</span><button disabled={busy} onClick={()=>poster([{...m,round:r}])} className="flex items-center gap-1 font-semibold text-[var(--color-primary-ink)]"><Download size={15}/> Poster</button></div></article>)}</div></section>)}</div>;
 }

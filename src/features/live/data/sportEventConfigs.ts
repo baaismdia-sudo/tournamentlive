@@ -64,7 +64,7 @@ export const CRICKET_CONFIG: SportConfig = {
     { eventType: "drs_review", label: "DRS Review", icon: "📺", tone: "info" },
     { eventType: "over_complete", label: "Over Complete", icon: "🔁", tone: "info" },
   ],
-  statLabels: { runs: "Runs", wickets_taken: "Wickets", fours: "Fours", sixes: "Sixes", catches: "Catches", run_outs: "Run Outs", stumpings: "Stumpings" },
+  statLabels: { runs: "Runs", balls_faced:"Balls faced", balls_bowled:"Legal balls bowled", runs_conceded:"Runs conceded", wickets_taken: "Wickets", fours: "Fours", sixes: "Sixes", catches: "Catches", run_outs: "Run Outs", stumpings: "Stumpings" },
 };
 
 export const VOLLEYBALL_CONFIG: SportConfig = {
@@ -127,7 +127,7 @@ export const ESPORTS_CONFIG: SportConfig = {
     { eventType: "round_won", label: "Round Won", icon: "🏆", scoreDelta: 1, tone: "success" },
     { eventType: "damage", label: "Damage Dealt", icon: "💢", requiresPlayer: true, promptValue: true, tone: "info" },
   ],
-  statLabels: { kills: "Kills", deaths: "Deaths", assists: "Assists", knockouts: "Knockouts", revives: "Revives" },
+  statLabels: { kills: "Kills", deaths: "Deaths", assists: "Assists", knockouts: "Knockouts", revives: "Revives", damage:"Damage dealt" },
 };
 
 export const ESPORTS_GAMES = ["eFootball", "BGMI", "PUBG", "Free Fire", "Valorant", "Custom Game"];

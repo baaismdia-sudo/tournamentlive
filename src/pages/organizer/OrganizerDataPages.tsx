@@ -1,3 +1,4 @@
+import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabaseClient";
@@ -53,7 +54,7 @@ export function OrganizerNotificationsPage(){
     if(!profile)return;
     let active=true;setLoading(true);setError("");
     supabase.from("notifications").select("id,title,body,is_read,created_at").eq("profile_id",profile.id).order("created_at",{ascending:false}).range(0,49).then(({data,error})=>{if(active){setLoading(false);if(error)setError(error.message);else{setRows(data??[]);setHasMore((data??[]).length===50);}}});
-    return()=>{active=false;};
+    const timer=window.setInterval(()=>setRefresh(n=>n+1),20000);return()=>{active=false;clearInterval(timer);};
   },[profile?.id,refresh]);
   async function more(){if(!profile)return;setLoadingMore(true);const {data,error}=await supabase.from("notifications").select("id,title,body,is_read,created_at").eq("profile_id",profile.id).order("created_at",{ascending:false}).range(rows.length,rows.length+49);setLoadingMore(false);if(error)setError(error.message);else{setRows(old=>[...old,...(data??[])]);setHasMore((data??[]).length===50);}}
   async function mark(id?:string){if(!profile)return;setBusy(true);setError("");let q=supabase.from("notifications").update({is_read:true}).eq("profile_id",profile.id);if(id)q=q.eq("id",id);const {error}=await q;setBusy(false);if(error)setError(error.message);else setRows(old=>old.map(r=>!id||id===r.id?{...r,is_read:true}:r));}
@@ -100,10 +101,14 @@ export function OrganizerStatisticsPage(){
         for(const r of (data??[]) as unknown as StatRow[]){if(r.match_events?.undone)continue;const key=r.players.id+":"+r.stat_key;const old=totals.get(key);totals.set(key,{player:r.players.full_name,stat:r.stat_key,total:(old?.total??0)+Number(r.stat_value)});}
         if((data??[]).length<500)break;
       }
+      if(state.tournaments.find(t=>t.id===state.selectedId)?.sport.toLowerCase()==="cricket"){
+        for(const r of await loadCricketStats(state.selectedId)){const key=r.players.id+":"+r.stat_key;const old=totals.get(key);totals.set(key,{player:r.players.full_name,stat:r.stat_key,total:(old?.total??0)+r.stat_value});}
+      }
       if(active)setRows([...totals.values()].sort((a,b)=>a.stat.localeCompare(b.stat)||b.total-a.total));
     }
-    load().catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
-    return()=>{active=false;};
+    const refresh=()=>load().catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
+    void refresh();const timer=window.setInterval(refresh,20000);
+    return()=>{active=false;window.clearInterval(timer);};
   },[state.selectedId]);
   return <Shell title="Statistics" description="Player statistics recorded during tournament matches." selector={<Picker state={state}/>}>
     <ErrorMessage message={error}/>{state.isLoading||loading&&state.selectedId?<PageLoader/>:!state.selectedId?<NoTournament/>:<div className={card+" overflow-x-auto"}>{rows.length?<table className="w-full text-left text-sm"><thead><tr className="border-b border-[var(--color-border)]"><th className="p-2">Player</th><th className="p-2">Statistic</th><th className="p-2 text-right">Total</th></tr></thead><tbody>{rows.map((r,i)=><tr key={i} className="border-b border-[var(--color-border)]"><td className="p-2">{r.player}</td><td className="p-2 capitalize">{r.stat.replaceAll("_"," ")}</td><td className="p-2 text-right">{r.total}</td></tr>)}</tbody></table>:<p className="text-sm text-[var(--color-muted)]">No player statistics recorded yet.</p>}</div>}

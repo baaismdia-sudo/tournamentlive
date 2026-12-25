@@ -19,7 +19,6 @@ import AuditLogsPage from "../pages/admin/AuditLogsPage";
 import ActivityLogsPage from "../pages/admin/ActivityLogsPage";
 import ContactMessagesPage from "../pages/admin/ContactMessagesPage";
 import SupportTicketsPage from "../pages/admin/SupportTicketsPage";
-import OrganizerEmailPage from "../pages/admin/OrganizerEmailPage";
 import ReportsPage from "../pages/admin/ReportsPage";
 import ContentWorkspace from "../pages/admin/ContentWorkspace";
 import UserManagementPage from "../pages/admin/UserManagementPage";
@@ -90,8 +89,6 @@ export const adminRoutes: RouteObject[] = [
       { path: "activity-logs", element: <ActivityLogsPage /> },
       { path: "contact-messages", element: <ContactMessagesPage /> },
       { path: "support-tickets", element: <SupportTicketsPage /> },
-      { path: "organizer-emails", element: <OrganizerEmailPage /> },
-      {path:"email-templates",element:<OrganizerEmailPage/>},
       {path:"reports",element:<ReportsPage/>},
       {path:"cms",element:<ContentWorkspace key="cms" kind="custom_pages"/>},
       {path:"live-scores",element:<AdminMatchesPage/>},

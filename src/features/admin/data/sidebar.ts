@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Globe, Home, Navigation, PanelBottom, Palette, Ticket, CreditCard,
   Users, ShieldCheck, KeyRound, Building2, Trophy, Dumbbell, ShieldHalf, User, Swords,
   Radio, Newspaper, Image, Handshake, FileText, BookOpen, HelpCircle, MessageSquareQuote,
-  Megaphone, Bell, Mail, Wallet, BadgePercent, Receipt, BarChart3, FileBarChart,
+  Megaphone, Bell, Wallet, BadgePercent, Receipt, BarChart3, FileBarChart,
   LifeBuoy, Inbox, FolderOpen, Link2, Flag, Webhook, DatabaseBackup,
   Settings, History, Activity, UserCircle, LogOut, MessageCircle, Paintbrush,
 } from "lucide-react";
@@ -82,7 +82,6 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     title: "Communication",
     items: [
       { label: "Notifications", to: "/admin/notifications", icon: Bell },
-      { label: "Organizer Emails", to: "/admin/organizer-emails", icon: Mail },
       { label: "Support Tickets", to: "/admin/support-tickets", icon: LifeBuoy },
       { label: "Contact Messages", to: "/admin/contact-messages", icon: Inbox },
     ],

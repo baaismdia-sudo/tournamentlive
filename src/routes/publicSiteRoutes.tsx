@@ -1,3 +1,4 @@
+import DownloadsPage from "../pages/publicSite/DownloadsPage";
 import type { RouteObject } from "react-router-dom";
 import PublicSiteLayout from "../layouts/PublicSiteLayout";
 import HomePage from "../pages/publicSite/HomePage";
@@ -35,6 +36,7 @@ export const publicSiteRoutes: RouteObject[] = [
       { path: "teams/:teamId", element: <TeamDetailPage /> },
       { path: "players", element: <PlayersPage /> },
       { path: "players/:playerId", element: <PlayerProfilePage /> },
+      { path: "downloads", element: <DownloadsPage /> },
       { path: "statistics", element: <StatisticsPage /> },
       { path: "gallery", element: <GalleryPage /> },
       { path: "sponsors", element: <SponsorsPage /> },

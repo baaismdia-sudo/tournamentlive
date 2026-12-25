@@ -183,6 +183,8 @@ export default function TournamentDetailPage() {
             <ExternalLink size={13} /> Open Public Website
           </a>
           <button
+            disabled={!tournament.subscription_id||!["active","expiring"].includes(tournament.status)||!tournament.rental_ends_at||new Date(tournament.rental_ends_at)<=new Date()}
+            title="Sharing requires an active rental"
             onClick={() => {
               navigator.clipboard.writeText(getTournamentUrl(tournament.slug));
               setCopied(true);

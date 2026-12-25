@@ -112,3 +112,16 @@
 /* Website Studio extends the existing public site footer without changing default layouts. */
 .sp-footer-grid:has(>div:nth-child(4)){grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}.sp-footer-grid>div>span{display:block;font-size:13px;color:var(--color-muted);margin-top:8px}.sp-footer-grid a{overflow-wrap:anywhere}
 @media(max-width:640px){.sp-footer-grid:has(>div:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Editorial sports experience, preserving each organizer's selected palette. */
+.sp-home .sp-section{position:relative;min-width:0}
+.sp-home .sp-section-head{padding-bottom:12px;border-bottom:1px solid var(--color-border)}
+.sp-home .sp-section-head h2{letter-spacing:-.035em;font-weight:800}
+.sp-home .sp-overview{gap:8px}
+.sp-home .sp-overview a{border-radius:12px;padding:14px 12px;box-shadow:0 2px 8px #00000008}
+.sp-home .sp-table-wrap tbody tr:first-child{background:color-mix(in srgb,var(--color-primary) 7%,var(--color-surface))}
+.sp-home .sp-table-wrap tbody tr:nth-child(even){background:color-mix(in srgb,var(--color-surface-secondary) 40%,var(--color-surface))}
+.sp-match{border-radius:14px;background:linear-gradient(135deg,var(--color-surface),color-mix(in srgb,var(--color-primary) 4%,var(--color-surface)))}
+.sp-match-meta{font-size:11px;font-weight:600}
+.sp-team-emblem{border:1px solid var(--color-border)}
+@container(max-width:440px){.sp-home .sp-overview a{padding:10px 9px}.sp-home .sp-table-wrap th,.sp-home .sp-table-wrap td{padding:9px 7px}.sp-home .sp-table-wrap table{min-width:0}.sp-home .sp-table-team{gap:6px}.sp-home .sp-table-team img{width:23px;height:23px}}

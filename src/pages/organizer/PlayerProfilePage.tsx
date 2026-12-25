@@ -1,3 +1,4 @@
+import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, User } from "lucide-react";
@@ -23,7 +24,7 @@ interface PlayerProfile {
   is_captain: boolean;
   is_vice_captain: boolean;
   awards: string[];
-  teams: { name: string; tournament_id: string; tournaments: { slug: string } | null } | null;
+  teams: { name: string; tournament_id: string; tournaments: { slug: string; sport:string } | null } | null;
 }
 
 interface StatRow {
@@ -49,15 +50,16 @@ export default function PlayerProfilePage() {
   useEffect(() => {
     if (!id) return;
     Promise.all([
-      supabase.from("players").select("*, teams!players_team_id_fkey(name, tournament_id, tournaments!teams_tournament_id_fkey(slug))").eq("id", id).single(),
+      supabase.from("players").select("*, teams!players_team_id_fkey(name, tournament_id, tournaments!teams_tournament_id_fkey(slug,sport))").eq("id", id).single(),
       supabase
         .from("player_statistics")
         .select("stat_key, stat_value, match_events!source_event_id(undone)")
         .eq("player_id", id),
-    ]).then(([playerRes, statsRes]) => {
+    ]).then(async ([playerRes, statsRes]) => {
       if (playerRes.error) setError(playerRes.error.message);
       else setPlayer(playerRes.data as unknown as PlayerProfile);
-      setStats((statsRes.data ?? []) as unknown as StatRow[]);
+      const rows=(statsRes.data??[]) as unknown as StatRow[];const p=playerRes.data as unknown as PlayerProfile|null;if(p?.teams?.tournaments?.sport.toLowerCase()==="cricket"){try{rows.push(...(await loadCricketStats(p.teams.tournament_id)).filter(r=>r.players.id===id));}catch(e){setError((e as Error).message);}}
+      setStats(rows);
       setIsLoading(false);
     });
   }, [id]);

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {supabase} from "../lib/supabaseClient";
+import { useState,useEffect } from "react";
 import { BrandLogo } from "../components/brand/BrandLogo";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Bell, Sun, Moon, Menu, X, ChevronRight, Plus } from "lucide-react";
@@ -10,6 +11,8 @@ import { useTheme } from "../contexts/ThemeContext";
 export default function OrganizerLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { profile } = useAuth();
+  const [unread,setUnread]=useState(0);
+  useEffect(()=>{if(!profile?.id)return;let active=true;const refresh=()=>supabase.from("notifications").select("id",{count:"exact",head:true}).eq("profile_id",profile.id).eq("is_read",false).then(({count,error})=>{if(active&&!error)setUnread(count??0);});void refresh();const timer=window.setInterval(refresh,10000);return()=>{active=false;clearInterval(timer);};},[profile?.id]);
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 
@@ -62,7 +65,7 @@ export default function OrganizerLayout() {
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <Link to="/dashboard/notifications" aria-label="Notifications" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
-              <Bell size={18} />
+              <Bell size={18} />{unread>0&&<span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[var(--color-danger)] px-1 text-center text-[10px] text-white">{unread>99?"99+":unread}</span>}
             </Link>
             <Link to="/account/profile" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-secondary)]">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--color-primary)_10%,transparent)] text-sm font-semibold text-[var(--color-primary-ink)]">
