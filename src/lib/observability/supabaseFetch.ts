@@ -45,6 +45,7 @@ export const instrumentedFetch: typeof fetch = async (input, init) => {
   const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
   const path = scrubUrl(rawUrl);
   const { service, target } = classifySupabasePath(new URL(path, location.origin).pathname);
+  if(service==="rest"&&target==="monitoring_events")return fetch(input,init);
 
   try {
     const res = await fetch(input, init);

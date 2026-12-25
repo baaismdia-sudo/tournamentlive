@@ -1,3 +1,4 @@
+import {setMonitoringAuthenticated} from "../lib/observability/nativeMonitoring";
 import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       setSession(data.session);
       setUser(data.session?.user ?? null);
-      setLogUser(data.session?.user?.id ?? null);
+      setLogUser(data.session?.user?.id ?? null);setMonitoringAuthenticated(!!data.session);
       Sentry.setUser(data.session?.user ? { id: data.session.user.id } : null);
       if (data.session?.user) await loadProfile();
       setIsLoading(false);
@@ -66,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const previousUserId = getLogUserId();
       setSession(newSession);
       setUser(newSession?.user ?? null);
-      setLogUser(newSession?.user?.id ?? null);
+      setLogUser(newSession?.user?.id ?? null);setMonitoringAuthenticated(!!newSession);
       // Only the user's id is ever attached — never their email or name.
       Sentry.setUser(newSession?.user ? { id: newSession.user.id } : null);
       if (event === "SIGNED_IN" && newSession?.user && newSession.user.id !== previousUserId) log.info("auth.session.signed_in");

@@ -1,6 +1,6 @@
 import { Outlet, Link } from "react-router-dom";
 import { BrandLogo } from "../components/brand/BrandLogo";
-import { Sun, Moon } from "lucide-react";
+import { Sun, Moon, KeyRound } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 
@@ -25,6 +25,7 @@ export function RoleWorkspaceLayout({ label }: { label: string }) {
           <button onClick={toggleTheme} aria-label="Toggle theme" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          <Link to="/account/settings#password" aria-label="Change password" title="Change password" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]"><KeyRound size={18}/></Link>
           <Link to="/logout" className="text-sm font-medium text-[var(--color-danger)] hover:underline">Log out</Link>
         </div>
       </header>

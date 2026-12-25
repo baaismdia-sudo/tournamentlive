@@ -1,146 +1,31 @@
+import {useEffect,useState,useCallback} from "react";
+import {Activity,AlertTriangle,CheckCircle2,Clock,ShieldCheck,RefreshCw,Database,Radio,KeyRound} from "lucide-react";
 import {LiveMonitoring} from "./LiveMonitoring";
-import { useState } from "react";
-import { CheckCircle2, CircleOff, FlaskConical } from "lucide-react";
-import { log } from "../../lib/observability/logger";
-import { observability } from "../../lib/observability/sentry";
-import { getLogUserId } from "../../lib/observability/context";
-
-/**
- * Super Admin → Platform → Monitoring.
- * The equivalent of the "example error page" Sentry's own wizard generates: prove, from
- * the live site, that errors and logs reach Sentry and that secrets are scrubbed.
- */
-const CAMERAS = [
-  { n: 1, name: "Error tracking", how: "Unhandled errors, render crashes (with a reference code) and every unexpected failure open a Sentry issue." },
-  { n: 2, name: "Logs kept for days", how: "All logs go to Sentry (searchable for the retention period of your Sentry plan)." },
-  { n: 3, name: "The important moments", how: "Signup, login (failed attempts too), scoring, enquiries, invites, admin actions, failed API calls." },
-  { n: 4, name: "Who + which request", how: "Every line carries userId, sessionId, route; each operation shares a requestId." },
-  { n: 5, name: "Nothing secret", how: "Passwords, tokens, keys, emails, card/ID numbers and URL query/hash are scrubbed in three layers." },
-  { n: 6, name: "An alert", how: "Configured inside Sentry (Alerts → Create Alert). See docs/LOGGING.md for the exact clicks." },
-];
-
-export default function MonitoringPage() {
-  const [sent, setSent] = useState<string | null>(null);
-  const flash = (what: string) => {
-    setSent(what);
-    window.setTimeout(() => setSent(null), 4000);
-  };
-
-  const rows: [string, string][] = [
-    ["Remote logging", observability.enabled ? "ON — sending to Sentry" : "OFF — set VITE_SENTRY_DSN to turn on"],
-    ["Environment", observability.environment],
-    ["Release", observability.release],
-    ["Your session id", observability.sessionId],
-    ["Your user id", getLogUserId() ?? "—"],
-  ];
-
-  const actions: { label: string; hint: string; run: () => void }[] = [
-    {
-      label: "Send a test log",
-      hint: "Appears in Sentry → Logs as monitoring.test_log within seconds.",
-      run: () => {
-        log.info("monitoring.test_log", { note: "hello from the Monitoring page" });
-        flash("Test log sent");
-      },
-    },
-    {
-      label: "Send a test error",
-      hint: "Opens a Sentry issue titled “Scorio monitoring test — safe to ignore”.",
-      run: () => {
-        log.fail("monitoring.test_error", new Error("Scorio monitoring test — safe to ignore"), { note: "manual test" });
-        flash("Test error sent");
-      },
-    },
-    {
-      label: "Throw an uncaught error",
-      hint: "Proves the global crash handler works (not just our own logging).",
-      run: () => {
-        window.setTimeout(() => {
-          throw new Error("Scorio uncaught-error test — safe to ignore");
-        }, 0);
-        flash("Uncaught error thrown");
-      },
-    },
-    {
-      label: "Test secret redaction",
-      hint: "Logs a fake password, API key and email. In Sentry they must read [redacted] / [email] — never the real values.",
-      run: () => {
-        log.info("monitoring.redaction_test", {
-          password: "hunter2-FAKE",
-          apiKey: "sk_live_FAKE123456",
-          authorization: "Bearer FAKE.TOKEN.VALUE12345",
-          note: "contact fake.person@example.com with token=FAKE-abc-123",
-        });
-        flash("Redaction test sent");
-      },
-    },
-  ];
-
-  return (
-    <div className="space-y-8 p-6">
-      <title>Monitoring · Scorio Admin</title>
-      <div>
-        <h1 className="font-display text-xl font-bold text-[var(--color-heading)]">Monitoring</h1>
-        <p className="text-sm text-[var(--color-muted)]">Check that errors and logs reach Sentry, and that secrets never do.</p>
-      </div>
-
-      <LiveMonitoring/>
-      <section className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-        <div className="mb-3 flex items-center gap-2">
-          {observability.enabled ? (
-            <CheckCircle2 size={18} className="text-[var(--color-success)]" />
-          ) : (
-            <CircleOff size={18} className="text-[var(--color-warning)]" />
-          )}
-          <h2 className="font-display text-sm font-semibold text-[var(--color-heading)]">Status</h2>
-        </div>
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[160px_1fr]">
-          {rows.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-[var(--color-muted)]">{k}</dt>
-              <dd className="break-all font-mono text-xs text-[var(--color-heading)]">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        {!observability.enabled && (
-          <p className="mt-4 rounded-lg bg-[color:color-mix(in_srgb,var(--color-warning)_12%,transparent)] px-3 py-2 text-sm text-[var(--color-text)]">
-            Logging is currently <b>off</b>: nothing leaves the browser. Add <code className="font-mono">VITE_SENTRY_DSN</code> in your hosting environment variables and redeploy.
-          </p>
-        )}
-      </section>
-
-      <section className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <FlaskConical size={18} className="text-[var(--color-primary-ink)]" />
-          <h2 className="font-display text-sm font-semibold text-[var(--color-heading)]">Send a test</h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {actions.map((a) => (
-            <div key={a.label} className="rounded-lg border border-[var(--color-border)] p-4">
-              <button
-                onClick={a.run}
-                className="rounded-lg bg-[var(--color-primary)] px-4 py-2 font-display text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]"
-              >
-                {a.label}
-              </button>
-              <p className="mt-2 text-xs text-[var(--color-muted)]">{a.hint}</p>
-            </div>
-          ))}
-        </div>
-        <p role="status" className="mt-4 h-5 text-sm font-medium text-[var(--color-primary-ink)]">{sent}</p>
-      </section>
-
-      <section className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-        <h2 className="mb-3 font-display text-sm font-semibold text-[var(--color-heading)]">The six cameras</h2>
-        <ol className="space-y-2.5">
-          {CAMERAS.map((c) => (
-            <li key={c.n} className="flex gap-3 text-sm">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--color-heading)] font-mono text-xs font-bold text-[var(--color-background)]">{c.n}</span>
-              <span><b className="text-[var(--color-heading)]">{c.name}.</b> <span className="text-[var(--color-muted)]">{c.how}</span></span>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  );
+import {supabase} from "../../lib/supabaseClient";
+import {observability} from "../../lib/observability/sentry";
+import {recordNative,nativePayload} from "../../lib/observability/nativeMonitoring";
+import {sanitizeAttributes} from "../../lib/observability/redact";
+type EventRow={id:string;created_at:string;level:string;event:string;user_id:string|null;route:string;session_id:string;request_id:string;http_status:number|null;duration_ms:number|null};
+export default function MonitoringPage(){
+ const [rows,setRows]=useState<EventRow[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false),[last,setLast]=useState(""),[counts,setCounts]=useState({errors:0,warnings:0,logs:0}),[test,setTest]=useState(""),[testing,setTesting]=useState(false),[filter,setFilter]=useState("all"),[search,setSearch]=useState(""),[testAlert,setTestAlert]=useState(false);
+ const load=useCallback(async()=>{setBusy(true);try{
+ const since=new Date(Date.now()-86400000).toISOString();
+ const [list,errors,warnings,logs]=await Promise.all([supabase.from("monitoring_events").select("*").order("created_at",{ascending:false}).limit(100),supabase.from("monitoring_events").select("id",{head:true,count:"exact"}).eq("level","error").gte("created_at",since).not("event","like","monitoring.%"),supabase.from("monitoring_events").select("id",{head:true,count:"exact"}).eq("level","warn").gte("created_at",since).not("event","like","monitoring.%"),supabase.from("monitoring_events").select("id",{head:true,count:"exact"}).gte("created_at",since)]);
+ const failure=[list,errors,warnings,logs].find(r=>r.error)?.error;if(failure)throw failure;
+ setRows(list.data??[]);setCounts({errors:errors.count??0,warnings:warnings.count??0,logs:logs.count??0});setLast(new Date().toLocaleTimeString("en-IN"));setError("");
+ }catch(e){setError((e as Error)?.message||"Monitoring unavailable");}finally{setBusy(false);}},[]);
+ useEffect(()=>{void load();const timer=setInterval(()=>void load(),15000);return()=>clearInterval(timer);},[load]);
+ const run=async(level:"info"|"warn"|"error",event:string)=>{setTesting(true);setTest("");const ok=await recordNative(level,event);if(event==="monitoring.test_alert")setTestAlert(ok);setTest(ok?"Test recorded in the database. See recent events.":"Test could not be stored (check connectivity or rate limit).");await load();setTesting(false);};
+ const filtered=rows.filter(r=>(filter==="all"||r.level===filter)&&[r.event,r.route,r.user_id??"Anonymous",r.session_id,r.request_id].some(v=>v.toLowerCase().includes(search.toLowerCase())));
+ const [redaction,setRedaction]=useState<boolean|null>(null);
+ const checkRedaction=()=>{const result=sanitizeAttributes({password:"FAKE",note:"fake@example.com",token:"FAKE"});const payload=nativePayload("info","monitoring.redaction_test",{password:"FAKE",note:"fake@example.com",token:"FAKE"});const passed=result.password==="[redacted]"&&result.token==="[redacted]"&&result.note==="[email]"&&!JSON.stringify(payload).includes("FAKE")&&!JSON.stringify(payload).includes("fake@example.com");setRedaction(passed);if(passed)void run("info","monitoring.redaction_test");};
+ const cameras=[{name:"Error tracking",icon:AlertTriangle,detail:"Unexpected errors, crashes and failed API calls",value:counts.errors+" errors / 24h",action:()=>run("error","monitoring.test_error"),button:"Test error"},{name:"Logs kept for days",icon:Database,detail:"Persistent, searchable records · 14-day retention",value:counts.logs+" events / 24h",action:()=>run("info","monitoring.test_log"),button:"Test log"},{name:"Important moments",icon:Activity,detail:"Authentication, scoring, enquiries and admin activity",value:"Tracked events",action:()=>run("info","monitoring.test_activity"),button:"Test activity"},{name:"Who + which request",icon:KeyRound,detail:"Account ID when signed in, route, session and request ID",value:"Structured metadata",action:()=>run("info","monitoring.test_context"),button:"Test context"},{name:"Nothing secret",icon:ShieldCheck,detail:"Native storage excludes passwords, tokens, emails and free text",value:redaction===null?"Ready for test":redaction?"Test passed":"Test failed",action:checkRedaction,button:"Test redaction"},{name:"Alerts",icon:Radio,detail:"Dashboard detects errors and warnings; refreshes every 15s",value:counts.errors?counts.errors+" errors need review":counts.warnings?counts.warnings+" warnings to review":"No errors in last 24h",action:()=>run("warn","monitoring.test_alert"),button:"Test alert"}];
+ return <div className="space-y-6 p-4 sm:p-6"><title>Monitoring · Scorio Admin</title><div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-heading text-2xl font-bold">Monitoring</h1><p className="text-sm text-[var(--color-muted)]">Six cameras · native system telemetry</p></div><button onClick={load} disabled={busy} className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"><RefreshCw size={16}/>{busy?"Checking…":"Refresh"}</button></div>
+ <div className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm">{error?<AlertTriangle className="text-[var(--color-danger)]" size={18}/>:<CheckCircle2 className="text-[var(--color-success)]" size={18}/>}<span>{error?"Database monitoring unavailable: "+error:last?"Database monitoring connected · "+last:"Checking connection…"}</span></div>
+ {testAlert&&<div role="alert" className="flex justify-between gap-2 rounded-xl border border-[var(--color-warning)] p-4 text-sm">Test alert recorded successfully (not a real incident).<button onClick={()=>setTestAlert(false)} className="font-semibold">Dismiss</button></div>}
+ {counts.errors>0&&!error&&<div role="alert" className="rounded-xl border border-[var(--color-danger)] p-4 text-sm font-semibold text-[var(--color-danger)]">{counts.errors} recorded errors in the past 24 hours. Review the event log below.</div>}
+ <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cameras.map(c=><section key={c.name} className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"><div className="flex items-center gap-3"><c.icon size={20} className="text-[var(--color-primary-ink)]"/><h2 className="font-bold">{c.name}</h2></div><p className="text-xs text-[var(--color-muted)]">{c.detail}</p><p className="text-sm font-semibold">{error?"Not verified":c.value}</p><button disabled={testing||!!error} onClick={c.action} className="mt-auto rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium disabled:opacity-50">{c.button}</button></section>)}</div>
+ <p role="status" className="text-sm text-[var(--color-muted)]">{test}</p>
+ <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">Recent events</h2><p className="text-xs text-[var(--color-muted)]">Latest 100 records · test events are excluded from incident totals</p></div><input aria-label="Search events" placeholder="Search event, session or request" value={search} onChange={e=>setSearch(e.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-sm"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-sm"><option value="all">All levels</option><option value="error">Errors</option><option value="warn">Warnings</option><option value="info">Information</option></select></div><div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-[var(--color-border)] text-[var(--color-muted)]">{["Time","Level","Event","Account","Route","Request / session","HTTP"].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.id} className="border-b border-[var(--color-border)]"><td className="whitespace-nowrap p-2">{new Date(r.created_at).toLocaleString("en-IN")}</td><td className="p-2 font-semibold uppercase">{r.level}</td><td className="p-2">{r.event}</td><td className="p-2 font-mono">{r.user_id||"Anonymous"}</td><td className="p-2">{r.route}</td><td className="whitespace-nowrap p-2 font-mono">{r.request_id}<br/>{r.session_id}</td><td className="p-2">{r.http_status??"—"}{r.duration_ms!=null?" · "+r.duration_ms+" ms":""}</td></tr>)}</tbody></table>{!filtered.length&&<p className="p-5 text-center text-sm text-[var(--color-muted)]">No matching events yet.</p>}</div></section>
+ <LiveMonitoring/><p className="flex items-center gap-2 text-xs text-[var(--color-muted)]"><Clock size={14}/> External Sentry: {observability.enabled?"Configured":"Not configured — native monitoring is independent"}. External email/push alerts require a separate integration.</p></div>;
 }

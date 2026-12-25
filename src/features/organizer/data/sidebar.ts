@@ -66,6 +66,7 @@ export const ORGANIZER_SIDEBAR_GROUPS: SidebarGroup[] = [
       { label: "Analytics", to: "/dashboard/analytics", icon: TrendingUp },
       { label: "Settings", to: "/dashboard/settings", icon: Settings },
       { label: "Profile", to: "/account/profile", icon: UserCircle },
+      { label: "Change Password", to: "/account/settings#password", icon: Settings },
       { label: "Help", to: "/dashboard/help", icon: LifeBuoy },
       { label: "Logout", to: "/logout", icon: LogOut },
     ],

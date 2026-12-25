@@ -1,5 +1,7 @@
+import { homeRouteForRole } from "../../routes/guards";
+import {supabase} from "../../lib/supabaseClient";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
 import { SuccessBanner } from "../../components/ui/ErrorState";
@@ -21,10 +23,13 @@ interface SessionRow {
 }
 
 export default function AccountSettingsPage() {
-  const { user } = useAuth();
+  const { user,roleName } = useAuth();
   const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState("");
+  const [currentPassword,setCurrentPassword]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
+  const emailIdentity = user?.identities?.some(i=>i.provider==="email") ?? user?.app_metadata.provider==="email";
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
@@ -45,6 +50,9 @@ export default function AccountSettingsPage() {
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPasswordSaved(false);
+    if (newPassword !== confirmPassword) {setError("New passwords do not match.");return;}
+    if (emailIdentity && !currentPassword) {setError("Enter your current password.");return;}
     if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
       setError("Password must be at least 8 characters with an uppercase letter and a number.");
       return;
@@ -52,9 +60,14 @@ export default function AccountSettingsPage() {
     setError(null);
     setIsSavingPassword(true);
     try {
+      if(emailIdentity){
+        if(!user?.email) throw new Error("Account email is unavailable.");
+        const {data,error:authError}=await supabase.auth.signInWithPassword({email:user.email,password:currentPassword});
+        if(authError||data.user?.id!==user.id) throw new Error("Current password could not be verified.");
+      }
       await updatePassword(newPassword);
       setPasswordSaved(true);
-      setNewPassword("");
+      setNewPassword("");setCurrentPassword("");setConfirmPassword("");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -111,6 +124,7 @@ export default function AccountSettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-10 p-6">
       <title>Account Settings · Scorio</title>
+      <Link to={homeRouteForRole(roleName)} className="inline-flex text-sm font-semibold text-[var(--color-primary-ink)]">← Back to dashboard</Link>
       <div>
         <h1 className="text-xl font-semibold text-[var(--color-text)]">Account settings</h1>
         <p className="text-sm text-[var(--color-text-muted)]">Security, sessions, and data controls.</p>
@@ -123,17 +137,20 @@ export default function AccountSettingsPage() {
       )}
 
       {/* Change password */}
-      <section className="space-y-3 rounded-xl border border-[var(--color-border)] p-5">
+      <section id="password" className="space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
         <h2 className="font-medium text-[var(--color-text)]">Change password</h2>
         {passwordSaved && <SuccessBanner message="Password updated." />}
-        <form onSubmit={handlePasswordChange} className="flex items-end gap-3">
+        <form onSubmit={handlePasswordChange} className="space-y-4">
+          {emailIdentity&&<PasswordInput label="Current password" value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password"/>}
           <div className="flex-1">
             <PasswordInput label="New password" value={newPassword} onChange={setNewPassword} showStrengthMeter autoComplete="new-password" />
           </div>
+          <PasswordInput label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password"/>
+          <p className="text-xs text-[var(--color-muted)]">At least 8 characters, an uppercase letter and a number.</p>
           <button
             type="submit"
             disabled={isSavingPassword}
-            className="flex items-center gap-2 rounded-lg bg-[var(--color-brand)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 disabled:opacity-60"
+            className="flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 disabled:opacity-60"
           >
             {isSavingPassword && <ButtonSpinner />}
             Update
@@ -159,7 +176,7 @@ export default function AccountSettingsPage() {
           <button
             type="submit"
             disabled={isSavingEmail}
-            className="flex items-center gap-2 rounded-lg bg-[var(--color-brand)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 disabled:opacity-60"
+            className="flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 disabled:opacity-60"
           >
             {isSavingEmail && <ButtonSpinner />}
             Update

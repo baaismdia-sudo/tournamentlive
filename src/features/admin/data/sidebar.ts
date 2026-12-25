@@ -114,6 +114,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     title: "Account",
     items: [
       { label: "Profile", to: "/account/profile", icon: UserCircle },
+      { label: "Change Password", to: "/account/settings#password", icon: Settings },
       { label: "Logout", to: "/logout", icon: LogOut },
     ],
   },

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { AvatarUpload } from "../../components/ui/AvatarUpload";
@@ -61,6 +63,7 @@ export default function ProfilePage() {
         )}
       </div>
 
+      <Link to="/account/settings#password" className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] p-4 text-sm font-semibold text-[var(--color-primary-ink)]"><KeyRound size={18}/> Change password & account security</Link>
       <AvatarUpload
         currentUrl={profile.avatar_url}
         fallbackInitial={profile.full_name.charAt(0).toUpperCase()}

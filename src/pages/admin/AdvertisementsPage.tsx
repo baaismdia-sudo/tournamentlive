@@ -1,3 +1,4 @@
+import {campaignDate,campaignDay,isCampaignVisible} from "../../features/marketing/components/adSchedule";
 import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { safeImageUrl } from "../../features/publicSite/design";
 import { useState } from "react";
@@ -45,8 +46,8 @@ export default function AdvertisementsPage() {
       placement: a.placement,
       image_url: a.image_url,
       target_url: a.target_url ?? "",
-      starts_at: a.starts_at?.slice(0, 10) ?? "",
-      ends_at: a.ends_at?.slice(0, 10) ?? "",
+      starts_at: campaignDay(a.starts_at),
+      ends_at: campaignDay(a.ends_at),
       is_active: a.is_active,
     });
     setDrawerOpen(true);
@@ -55,7 +56,9 @@ export default function AdvertisementsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(imageUploading||isSaving)return;
-    if(form.image_url&&!safeImageUrl(form.image_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
+    if(!safeImageUrl(form.image_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
+    if(form.target_url&&!safeImageUrl(form.target_url)){setFormError("Use a valid HTTP or HTTPS target URL.");return;}
+    if(form.starts_at&&form.ends_at&&form.starts_at>form.ends_at){setFormError("End date must be on or after start date.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -63,8 +66,8 @@ export default function AdvertisementsPage() {
         placement: form.placement,
         image_url: form.image_url,
         target_url: form.target_url || null,
-        starts_at: form.starts_at || null,
-        ends_at: form.ends_at || null,
+        starts_at: campaignDate(form.starts_at),
+        ends_at: campaignDate(form.ends_at,true),
         is_active: form.is_active,
         tournament_id: null,
       };
@@ -82,13 +85,13 @@ export default function AdvertisementsPage() {
     { header: "Preview", render: (a) => <img src={a.image_url} alt="" className="h-10 w-16 rounded object-cover" /> },
     { header: "Placement", render: (a) => <span className="capitalize">{a.placement.replace("_", " ")}</span> },
     { header: "Target URL", render: (a) => a.target_url ?? "—" },
-    { header: "Runs", render: (a) => `${a.starts_at ? new Date(a.starts_at).toLocaleDateString() : "Always"} → ${a.ends_at ? new Date(a.ends_at).toLocaleDateString() : "No end"}` },
+    { header: "Runs", render: (a) => `${a.starts_at ? campaignDay(a.starts_at) : "Always"} → ${a.ends_at ? campaignDay(a.ends_at) : "No end"}` },
     { header: "Impressions / Clicks", render: (a) => `${a.impressions.toLocaleString()} / ${a.clicks.toLocaleString()}` },
     {
       header: "Status",
       render: (a) => (
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${a.is_active ? "bg-[var(--color-success)]/10 text-[var(--color-success)]" : "bg-[var(--color-muted)]/10 text-[var(--color-muted)]"}`}>
-          {a.is_active ? "Active" : "Disabled"}
+          {a.is_active ? (isCampaignVisible(a.starts_at,a.ends_at)?"Live":"Scheduled / expired") : "Disabled"}
         </span>
       ),
     },
@@ -132,7 +135,7 @@ export default function AdvertisementsPage() {
           <ImageUploadField label="Advertisement image" wide onBusy={setImageUploading} disabled={isSaving} value={form.image_url} onChange={(v) => setForm((f) => ({ ...f, image_url: v }))} />
           <TextField label="Target URL (optional)" value={form.target_url} onChange={(v) => setForm((f) => ({ ...f, target_url: v }))} />
           <TextField label="Starts" type="date" value={form.starts_at} onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))} />
-          <TextField label="Ends" type="date" value={form.ends_at} onChange={(v) => setForm((f) => ({ ...f, ends_at: v }))} />
+          <TextField label="Ends (inclusive, IST)" type="date" value={form.ends_at} onChange={(v) => setForm((f) => ({ ...f, ends_at: v }))} />
           <CheckboxField label="Active" checked={form.is_active} onChange={(v) => setForm((f) => ({ ...f, is_active: v }))} />
           <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}

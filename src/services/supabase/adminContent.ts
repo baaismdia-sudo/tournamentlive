@@ -1,3 +1,4 @@
+import {trackOperation} from "../../lib/observability/logger";
 import { supabase } from "../../lib/supabaseClient";
 
 /**
@@ -26,18 +27,24 @@ export async function fetchTable<T>(
 }
 
 export async function createRow(table: string, values: Record<string, unknown>) {
+  return trackOperation("admin.content."+table+".create",{},async()=>{
   const { error } = await supabase.from(table).insert(values).select("id").single();
   if (error) throw error;
+  });
 }
 
 export async function updateRow(table: string, id: string, values: Record<string, unknown>) {
+  return trackOperation("admin.content."+table+".update",{},async()=>{
   const { error } = await supabase.from(table).update(values).eq("id", id).select("id").single();
   if (error) throw error;
+  });
 }
 
 export async function deleteRow(table: string, id: string) {
+  return trackOperation("admin.content."+table+".delete",{},async()=>{
   const { error } = await (["news","media_library","blog_posts"].includes(table) ? supabase.from(table).update({deleted_at:new Date().toISOString()}) : supabase.from(table).delete()).eq("id", id).select("id").single();
   if (error) throw error;
+  });
 }
 
 export async function getSystemSettings() {

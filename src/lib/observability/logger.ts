@@ -1,3 +1,4 @@
+import {recordNative} from "./nativeMonitoring";
 import * as Sentry from "@sentry/react";
 import { baseAttributes, newRequestId } from "./context";
 import { redactString, sanitizeAttributes, type LogAttrs } from "./redact";
@@ -35,6 +36,7 @@ function toError(error: unknown): Error {
 function write(level: Level, event: string, attrs?: LogAttrs) {
   const payload = sanitizeAttributes({ ...baseAttributes(), ...attrs });
   Sentry.logger[level](event, payload);
+  if(level!=="debug")void recordNative(level,event,attrs);
   if (import.meta.env.DEV) {
     // eslint-disable-next-line no-console
     console[level === "debug" ? "log" : level](`[scorio] ${event}`, payload);
