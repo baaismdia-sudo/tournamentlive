@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useOrganizerTournaments } from "../../features/organizer/hooks/useOrganizerTournaments";
-import { Copy, Eye, Share2, Archive, CheckCircle, XCircle } from "lucide-react";
+import { Copy, Eye, Share2, Archive, Globe, Lock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
+import { useAuth } from "../../contexts/AuthContext";
 import { getTournamentUrl } from "../../lib/publicUrls";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 import {
-  publishTournament, unpublishTournament, archiveTournament, deleteTournament, duplicateTournament,
+  setWebsiteVisibility, canChangeWebsiteVisibility, archiveTournament, deleteTournament, duplicateTournament,
 } from "../../services/supabase/tournaments";
 
 interface TournamentRow {
@@ -19,12 +20,16 @@ interface TournamentRow {
   is_public: boolean;
   created_at: string;
   rental_ends_at: string | null;
+  rental_starts_at: string | null;
+  organizer_id: string;
   subscription_id:string|null;
 }
 
 const PAGE_SIZE = 15;
 
 export default function MyTournamentsPage() {
+  const {user,roleName}=useAuth();
+  const [visibilityBusy,setVisibilityBusy]=useState<string|null>(null);
   const {tournaments,isLoading:scopeLoading,error:scopeError}=useOrganizerTournaments();
   const [params,setParams]=useSearchParams();
   const focus=params.get("tournament");
@@ -65,8 +70,22 @@ export default function MyTournamentsPage() {
     try{await fn(id);await load();}catch(e){setError(e instanceof Error?e.message:((e as {message?:string})?.message??"Unable to update tournament"));}
   };
 
+  const changeVisibility = async (row:TournamentRow) => {
+    if (visibilityBusy) return;
+    const next = !row.is_public;
+    if (!next && !window.confirm("Make this website private? Public visitors will lose access; your rental will continue.")) return;
+    setVisibilityBusy(row.id);
+    try {
+      await setWebsiteVisibility(row.id,next);
+      await load();
+      setToast(next ? "Website published. You can now share the link." : "Website is private.");
+      setTimeout(()=>setToast(null),3000);
+    } catch(e) {setError((e as {message?:string})?.message??"Unable to change visibility");}
+    finally {setVisibilityBusy(null);}
+  };
+
   const share = (row: TournamentRow) => {
-    if(!row.is_public||!row.subscription_id||!["active","expiring"].includes(row.status)||!row.rental_ends_at||new Date(row.rental_ends_at)<=new Date()){setToast("An active rental and published site are required to share.");setTimeout(()=>setToast(null),3000);return;}
+    if(!row.is_public||!canChangeWebsiteVisibility(row)){setToast("An active rental and published site are required to share.");setTimeout(()=>setToast(null),3000);return;}
     const url = getTournamentUrl(row.slug);
     navigator.clipboard.writeText(url);
     setToast(`Link copied: ${url}`);
@@ -107,11 +126,9 @@ export default function MyTournamentsPage() {
           <button onClick={() => share(t)} aria-label="Share" className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]"><Share2 size={15} /></button>
           <a href={getTournamentUrl(t.slug)} target="_blank" rel="noreferrer" aria-label="Preview" className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]"><Eye size={15} /></a>
           <button onClick={() => withReload(duplicateTournament)(t.id)} aria-label="Duplicate" className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]"><Copy size={15} /></button>
-          {t.status === "active" ? (
-            <button onClick={() => withReload(unpublishTournament)(t.id)} aria-label="Unpublish" className="text-[var(--color-muted)] hover:text-[var(--color-warning)]"><XCircle size={15} /></button>
-          ) : (t.subscription_id&&t.rental_ends_at&&new Date(t.rental_ends_at)>new Date()&&t.status==="draft") ? (
-            <button onClick={() => withReload(publishTournament)(t.id)} aria-label="Publish" className="text-[var(--color-muted)] hover:text-[var(--color-success)]"><CheckCircle size={15} /></button>
-          ) : <Link to={`/dashboard/subscription/enquire?tournament=${t.id}`} className="text-xs font-semibold text-[var(--color-primary-ink)]">Rent / renew</Link>}
+          {roleName==="organizer" && user?.id===t.organizer_id && canChangeWebsiteVisibility(t) ? (
+            <button disabled={!!visibilityBusy} onClick={()=>changeVisibility(t)} className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-xs font-semibold text-[var(--color-primary-ink)] disabled:opacity-50">{t.is_public?<Lock size={14}/>:<Globe size={14}/>} {visibilityBusy===t.id?"Saving…":t.is_public?"Make private":"Publish website"}</button>
+          ) : !canChangeWebsiteVisibility(t) && t.status!=="archived" ? <Link to={`/dashboard/subscription/enquire?tournament=${t.id}`} className="text-xs font-semibold text-[var(--color-primary-ink)]">Rent / renew</Link> : null}
           <button onClick={() => withReload(archiveTournament)(t.id)} aria-label="Archive" className="text-[var(--color-muted)] hover:text-[var(--color-danger)]"><Archive size={15} /></button>
         </div>
       ),
