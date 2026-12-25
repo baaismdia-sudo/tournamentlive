@@ -1,87 +1,55 @@
-import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowRight, Play, Code2, Zap, Goal, CircleDot, Gamepad2, Users, Swords, Menu, Shield, Flag } from "lucide-react";
 import { Button } from "../components/Button";
-import { StatsCounter } from "../components/StatsCounter";
-import { STATS } from "../data/content";
-import { TurfStripes } from "../../../components/brand/TurfStripes";
-import { LiveScoreCard } from "../../../components/brand/LiveScoreCard";
+import "./Hero.css";
 
+// An illustrative product mock-up, not a live ISL score feed.
+const SEASON = "2026–27";
+const clubs = {
+  kbfc: { name: "Kerala Blasters FC", short: "KBFC", color: "#FFD43B" },
+  mbsg: { name: "Mohun Bagan SG", short: "MBSG", color: "#24B67A" },
+  bfc: { name: "Bengaluru FC", short: "BFC", color: "#4DA3FF" },
+  mcfc: { name: "Mumbai City FC", short: "MCFC", color: "#72C7F1" },
+  fcg: { name: "FC Goa", short: "FCG", color: "#FF8D48" },
+  ebfc: { name: "East Bengal FC", short: "EBFC", color: "#F96E60" },
+};
+type Club = (typeof clubs)[keyof typeof clubs];
+function TeamMark({ club }: { club: Club }) {
+  return <span className="scorio-hero-crest" style={{ color: club.color }}><Shield aria-hidden="true"/><b>{club.short}</b></span>;
+}
+function DemoScore() {
+  return <div className="scorio-hero-demo-score">
+    <div className="scorio-hero-demo-team"><TeamMark club={clubs.kbfc}/><span>{clubs.kbfc.name}</span></div>
+    <div className="scorio-hero-demo-result"><span className="scorio-hero-live">● DEMO LIVE</span><strong>2 – 1</strong><small>Second half · 67′</small></div>
+    <div className="scorio-hero-demo-team"><TeamMark club={clubs.mbsg}/><span>{clubs.mbsg.name}</span></div>
+  </div>;
+}
+function DemoHeader({mobile=false}: {mobile?:boolean}) {
+  return <div className="scorio-hero-demo-header"><div><strong>ISL <span>{SEASON}</span></strong><small>Indian Super League</small></div>{mobile?<Menu size={14}/>:<div className="scorio-hero-demo-nav">Home <span>Fixtures</span><span>Standings</span><span>Teams</span></div>}</div>;
+}
+function ProductPreview() {
+  return <div className="scorio-hero-preview" role="img" aria-label="Illustrative Scorio tournament website preview featuring Indian Super League 2026–27 teams Kerala Blasters FC and Mohun Bagan SG. Sample scores, fixtures and standings, not actual match data.">
+    <div className="scorio-hero-devices" aria-hidden="true">
+      <div className="scorio-hero-laptop"><div className="scorio-hero-laptop-screen"><DemoHeader/><DemoScore/><div className="scorio-hero-demo-panels">
+        <div className="scorio-hero-demo-panel"><h3>Fixtures <span>Standings</span></h3>{[[clubs.kbfc,clubs.mbsg,"2 : 1"],[clubs.bfc,clubs.mcfc,"17:30"],[clubs.fcg,clubs.ebfc,"19:30"]].map(([home,away,score],i)=><div className="scorio-hero-fixture" key={i}><span>{(home as Club).short}</span><strong>{score as string}</strong><span>{(away as Club).short}</span></div>)}</div>
+        <div className="scorio-hero-demo-panel"><h3>Standings <span>Sample</span></h3><div className="scorio-hero-standing scorio-hero-standing-head"><span>Club</span><span>P</span><span>Pts</span></div>{[[clubs.kbfc,3,7],[clubs.mbsg,3,6],[clubs.bfc,3,4],[clubs.fcg,3,3]].map(([club,p,pts],i)=><div className="scorio-hero-standing" key={i}><span>{i+1} {(club as Club).short}</span><span>{p as number}</span><strong>{pts as number}</strong></div>)}</div>
+      </div></div><div className="scorio-hero-laptop-base"/></div>
+      <div className="scorio-hero-phone"><div className="scorio-hero-phone-screen"><DemoHeader mobile/><DemoScore/><div className="scorio-hero-phone-tabs">Timeline <span>Lineups</span><span>Stats</span></div><div className="scorio-hero-timeline">{[["67′","Goal","KBFC"],["58′","Yellow card","MBSG"],["41′","Goal","MBSG"],["23′","Goal","KBFC"]].map(([time,event,team])=><div key={time}><span>{time}</span><i className={event==="Yellow card"?"yellow":""}/><p><b>{event}</b><small>{team}</small></p></div>)}</div></div></div>
+    </div>
+    <p className="scorio-hero-demo-caption">Illustrative demo · Scores and fixtures are sample data, not official ISL coverage.</p>
+  </div>;
+}
+const sports = [{name:"Football",icon:Goal},{name:"Cricket",icon:Flag},{name:"Volleyball",icon:CircleDot},{name:"Kabaddi",icon:Users},{name:"Badminton",icon:Swords},{name:"eFootball",icon:Gamepad2}];
 export function Hero() {
-  return (
-    <section className="relative overflow-hidden pb-16 pt-12 sm:pb-24 sm:pt-20">
-      <TurfStripes />
-      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-        <div>
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]"
-          >
-            <span className="h-2 w-2 rounded-full bg-[var(--color-danger)]" />
-            Live scores &amp; tournament management
-          </motion.p>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.05 }}
-            className="mt-6 font-display text-[2.6rem] font-bold leading-[1.02] tracking-tight text-[var(--color-heading)] sm:text-6xl lg:text-7xl"
-          >
-            Your tournament,
-            <br />
-            <span className="mt-1 inline-block rounded-lg bg-[var(--color-primary)] px-3 pb-1 text-[var(--color-on-primary)]">
-              live in minutes.
-            </span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.12 }}
-            className="mt-6 max-w-xl text-base leading-relaxed text-[var(--color-muted)] sm:text-lg"
-          >
-            Rent a fully branded tournament website with live scores, fixtures, and standings — score every ball from
-            your phone and watch it update for everyone, instantly. No code, no developer, no waiting.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.2 }}
-            className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
-          >
-            <Button to="/register" size="lg" className="w-full sm:w-auto">Start free</Button>
-            <Button to="/demo" variant="ghost" size="lg" className="w-full sm:w-auto">Watch demo</Button>
-            <Link to="/contact" className="group inline-flex items-center justify-center gap-1.5 px-2 py-2 font-display text-sm font-semibold text-[var(--color-primary-ink)]">
-              Request a guided demo <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </motion.div>
-
-          <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 border-t border-[var(--color-border)] pt-8 sm:grid-cols-4">
-            {STATS.map((s) => (
-              <StatsCounter key={s.label} value={s.value} suffix={s.suffix} label={s.label} align="left" />
-            ))}
-          </div>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 28 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.25 }}
-          className="relative mx-auto w-full max-w-md pb-10 lg:max-w-none"
-        >
-          <LiveScoreCard />
-          <div className="absolute bottom-0 right-4 hidden w-52 rounded-card border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-4 shadow-premium sm:block">
-            <p className="font-display text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">Points table</p>
-            <div className="mt-2 space-y-1.5 text-xs">
-              <div className="flex justify-between text-[var(--color-heading)]"><span>Thrissur Titans</span><span className="score font-bold">9</span></div>
-              <div className="flex justify-between text-[var(--color-text)]"><span>Cochin Crusaders</span><span className="score font-bold">7</span></div>
-            </div>
-          </div>
-        </motion.div>
+  return <section className="scorio-hero" aria-labelledby="scorio-hero-title">
+    <div className="scorio-hero-inner">
+      <div className="scorio-hero-copy">
+        <h1 id="scorio-hero-title">Your tournament.<br/>Your website.<br/><span>Live in minutes.</span></h1>
+        <p className="scorio-hero-description">Rent your own branded tournament website with live scores, fixtures and standings. Create, manage and share — all in one place.</p>
+        <div className="scorio-hero-actions"><Button to="/pricing" size="lg">Explore rental plans <ArrowRight size={19}/></Button><Button to="/demo" variant="ghost" size="lg"><Play size={19}/> View live demo</Button></div>
+        <div className="scorio-hero-benefits"><span><Code2 size={20}/> No coding required</span><span><Zap size={20}/> Live updates</span></div>
       </div>
-    </section>
-  );
+      <ProductPreview/>
+    </div>
+    <div className="scorio-hero-sports" aria-label="Supported sports">{sports.map(({name,icon:Icon})=><span key={name}><Icon size={22} aria-hidden="true"/>{name}</span>)}</div>
+  </section>;
 }
