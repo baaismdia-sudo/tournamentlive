@@ -1,3 +1,4 @@
+import {usePlatformSettings} from "../../contexts/PlatformSettingsContext";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AuthLayout } from "../../layouts/AuthLayout";
@@ -42,6 +43,7 @@ function validate(form: FormState): Partial<Record<keyof FormState, string>> {
 }
 
 export default function RegisterPage() {
+  const platform=usePlatformSettings();
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
@@ -111,6 +113,7 @@ export default function RegisterPage() {
     }
   };
 
+  if(platform.registration_enabled===false)return <p className="p-6">New registrations are temporarily closed.</p>;
   return (
     <AuthLayout
       title="Create your organizer account"
@@ -118,7 +121,7 @@ export default function RegisterPage() {
       seoTitle="Sign Up"
     >
       <div className="space-y-5">
-        <GoogleButton onClick={handleGoogleSignup} isLoading={isGoogleLoading} label="Sign up with Google" />
+        {platform.google_login_enabled!==false&&<GoogleButton onClick={handleGoogleSignup} isLoading={isGoogleLoading} label="Sign up with Google" />}
 
         <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
           <div className="h-px flex-1 bg-[var(--color-border)]" />

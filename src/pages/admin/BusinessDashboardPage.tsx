@@ -1,3 +1,4 @@
+import BusinessLedgerPage from "./BusinessLedgerPage";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users, UserCheck, UserX, Clock, CreditCard, XCircle, AlertTriangle, IndianRupee, RefreshCw, FileText } from "lucide-react";
@@ -20,19 +21,22 @@ function formatCurrency(cents: number) {
 
 export default function BusinessDashboardPage() {
   const [stats, setStats] = useState<BusinessStats | null>(null);
+  const [ledger,setLedger]=useState<{income:number;expense:number}>({income:0,expense:0});
   const [expiring, setExpiring] = useState<ExpiringRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([supabase.rpc("admin_business_stats"), supabase.rpc("admin_expiring_subscriptions", { p_within_days: 30 })])
-      .then(([statsRes, expiringRes]) => {
+    const load=()=>Promise.all([supabase.rpc("admin_business_stats"), supabase.rpc("admin_expiring_subscriptions", { p_within_days: 30 }),supabase.rpc("admin_ledger_monthly_summary")])
+      .then(([statsRes, expiringRes, ledgerRes]) => {
         if (statsRes.error) throw statsRes.error;
-        setStats(statsRes.data as BusinessStats);
+        setStats(statsRes.data as BusinessStats);setError(null);
+        if(!ledgerRes.error&&ledgerRes.data)setLedger(ledgerRes.data);
         setExpiring((expiringRes.data ?? []) as ExpiringRow[]);
       })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setIsLoading(false));
+    void load();const timer=setInterval(load,15000);return()=>clearInterval(timer);
   }, []);
 
   if (error) return <div className="p-6"><ErrorState message={error} /></div>;
@@ -53,20 +57,23 @@ export default function BusinessDashboardPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {isLoading || !stats ? Array.from({ length: 10 }).map((_, i) => <StatCardSkeleton key={i} />) : (
           <>
-            <StatCard label="Total Customers" value={stats.total_customers.toLocaleString()} icon={Users} tone="primary" />
-            <StatCard label="Active Customers" value={stats.active_customers.toLocaleString()} icon={UserCheck} tone="success" />
-            <StatCard label="Inactive Customers" value={stats.inactive_customers.toLocaleString()} icon={UserX} tone="warning" />
-            <StatCard label="Pending Requests" value={stats.pending_rental_requests.toLocaleString()} icon={Clock} tone="warning" />
-            <StatCard label="Active Rentals" value={stats.active_rentals.toLocaleString()} icon={CreditCard} tone="success" />
-            <StatCard label="Expired Rentals" value={stats.expired_rentals.toLocaleString()} icon={XCircle} tone="danger" />
-            <StatCard label="Expiring (7d)" value={stats.expiring_7_days.toLocaleString()} icon={AlertTriangle} tone="warning" />
-            <StatCard label="Monthly Revenue" value={formatCurrency(stats.monthly_revenue)} icon={IndianRupee} tone="primary" />
-            <StatCard label="Pending Renewals" value={stats.pending_renewals.toLocaleString()} icon={RefreshCw} tone="secondary" />
-            <StatCard label="Total Invoices" value={stats.total_invoices.toLocaleString()} icon={FileText} tone="accent" />
+            <Link to="/admin/customers" className="block"><StatCard label="Total Customers" value={stats.total_customers.toLocaleString()} icon={Users} tone="primary" /></Link>
+            <Link to="/admin/customers" className="block"><StatCard label="Active Customers" value={stats.active_customers.toLocaleString()} icon={UserCheck} tone="success" /></Link>
+            <Link to="/admin/customers" className="block"><StatCard label="Inactive Customers" value={stats.inactive_customers.toLocaleString()} icon={UserX} tone="warning" /></Link>
+            <Link to="/admin/rental-enquiries" className="block"><StatCard label="Pending Requests" value={stats.pending_rental_requests.toLocaleString()} icon={Clock} tone="warning" /></Link>
+            <Link to="/admin/subscriptions" className="block"><StatCard label="Active Rentals" value={stats.active_rentals.toLocaleString()} icon={CreditCard} tone="success" /></Link>
+            <Link to="/admin/subscriptions" className="block"><StatCard label="Expired Rentals" value={stats.expired_rentals.toLocaleString()} icon={XCircle} tone="danger" /></Link>
+            <Link to="/admin/subscriptions" className="block"><StatCard label="Expiring (7d)" value={stats.expiring_7_days.toLocaleString()} icon={AlertTriangle} tone="warning" /></Link>
+            <Link to="/admin/reports" className="block"><StatCard label="Monthly Revenue" value={formatCurrency(stats.monthly_revenue)} icon={IndianRupee} tone="primary" /></Link>
+            <Link to="/admin/rental-enquiries" className="block"><StatCard label="Pending Renewals" value={stats.pending_renewals.toLocaleString()} icon={RefreshCw} tone="secondary" /></Link>
+            <Link to="/admin/reports" className="block"><StatCard label="Total Invoices" value={stats.total_invoices.toLocaleString()} icon={FileText} tone="accent" /></Link>
           </>
         )}
       </div>
 
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3"><StatCard label="Additional income (month)" value={formatCurrency(ledger.income)} icon={IndianRupee} tone="success"/><StatCard label="Manual expenses (month)" value={formatCurrency(ledger.expense)} icon={IndianRupee} tone="warning"/><StatCard label="Combined net cash (month)" value={formatCurrency((stats?.monthly_revenue??0)+ledger.income-ledger.expense)} icon={IndianRupee} tone="primary"/></div>
+      <Link to="/admin/reports" className="inline-flex rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm">View & export business reports</Link>
+      <BusinessLedgerPage/>
       <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
         <h2 className="mb-3 font-heading text-sm font-semibold text-[var(--color-heading)]">Upcoming expiries (next 30 days)</h2>
         {expiring.length === 0 ? (

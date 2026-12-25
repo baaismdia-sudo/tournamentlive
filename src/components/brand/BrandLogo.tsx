@@ -1,3 +1,5 @@
+import {usePlatformSettings} from "../../contexts/PlatformSettingsContext";
+import {safeImageUrl} from "../../features/publicSite/design";
 import { useId } from "react";
 import {
   SYMBOL_PATHS, SYMBOL_SMALL_PATHS, WORDMARK_PATHS,
@@ -37,6 +39,8 @@ interface BrandLogoProps {
  */
 export function BrandLogo({ variant = "horizontal", height = 32, tone = "auto", className, title = "Scorio" }: BrandLogoProps) {
   const uid = useId();
+  const {brand_overrides:brand}=usePlatformSettings();
+  const customLogo=safeImageUrl(brand?.logo_url);
   const isSymbol = variant === "symbol";
 
   const symbolPaths = isSymbol && height < 32 ? SYMBOL_SMALL_PATHS : SYMBOL_PATHS;
@@ -55,6 +59,8 @@ export function BrandLogo({ variant = "horizontal", height = 32, tone = "auto", 
 
   const symbol = symbolPaths.map((d, i) => <path key={i} d={d} fill={symbolFill} />);
 
+  if(!customLogo&&brand?.website_name&&brand.website_name!=="Scorio"&&variant==="horizontal")return <span className={className} style={{fontWeight:800,fontSize:h*0.65,color:"var(--color-heading)"}}>{brand.website_name}</span>;
+  if(customLogo&&variant==="horizontal")return <img src={customLogo} height={h} style={{height:h,width:"auto",maxWidth:"220px",objectFit:"contain"}} className={className} alt={brand?.website_name||title}/>;
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

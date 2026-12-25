@@ -1,3 +1,4 @@
+import {LiveMonitoring} from "./LiveMonitoring";
 import { useState } from "react";
 import { CheckCircle2, CircleOff, FlaskConical } from "lucide-react";
 import { log } from "../../lib/observability/logger";
@@ -83,6 +84,7 @@ export default function MonitoringPage() {
         <p className="text-sm text-[var(--color-muted)]">Check that errors and logs reach Sentry, and that secrets never do.</p>
       </div>
 
+      <LiveMonitoring/>
       <section className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
         <div className="mb-3 flex items-center gap-2">
           {observability.enabled ? (

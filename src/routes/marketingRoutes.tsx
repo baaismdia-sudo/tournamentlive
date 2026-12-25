@@ -1,3 +1,4 @@
+import BlogArticlePage from "../pages/marketing/BlogArticlePage";
 import type { RouteObject } from "react-router-dom";
 import ISLDemoPage from "../pages/marketing/ISLDemoPage";
 import LandingPage from "../pages/marketing/LandingPage";
@@ -21,6 +22,7 @@ export const marketingRoutes: RouteObject[] = [
   { path: "/sports", element: <SportsPage /> },
   { path: "/templates", element: <TemplatesPage /> },
   { path: "/blog", element: <BlogIndexPage /> },
+  {path:"/blog/:slug",element:<BlogArticlePage/>},
   { path: "/contact", element: <ContactPage /> },
   { path: "/terms", element: <LegalPlaceholderPage kind="terms" /> },
   { path: "/privacy", element: <LegalPlaceholderPage kind="privacy" /> },

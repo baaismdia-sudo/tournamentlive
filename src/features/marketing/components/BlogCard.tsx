@@ -7,6 +7,7 @@ export interface BlogPost {
   category: string;
   date: string;
   imageEmoji: string;
+  imageUrl?: string;
 }
 
 export function BlogCard({ post, index = 0 }: { post: BlogPost; index?: number }) {
@@ -22,7 +23,7 @@ export function BlogCard({ post, index = 0 }: { post: BlogPost; index?: number }
         className="group block overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] transition-shadow hover:shadow-lg"
       >
         <div className="flex h-40 items-center justify-center bg-gradient-to-br from-[color:color-mix(in_srgb,var(--color-brand)_10%,transparent)] to-[color:color-mix(in_srgb,var(--color-accent)_10%,transparent)] text-5xl">
-          {post.imageEmoji}
+          {post.imageUrl ? <img src={post.imageUrl} alt="" className="h-full w-full object-cover"/> : post.imageEmoji}
         </div>
         <div className="p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary-ink)]">{post.category}</p>

@@ -23,7 +23,7 @@ export function usePricingPlans() {
 
   useEffect(() => {
     let mounted = true;
-    supabase
+    const load=()=>supabase
       .from("rental_plans")
       .select("id, name, slug, duration, price_cents, currency, features")
       .eq("is_active", true)
@@ -45,11 +45,12 @@ export function usePricingPlans() {
           isPopular: row.slug === "1-week",
           discountBadge: i === (data?.length ?? 0) - 1 ? "Best value" : undefined,
         }));
-        setPlans(mapped);
+        setPlans(mapped);setError(null);
         setIsLoading(false);
       });
+    void load();const timer=setInterval(load,15000);
     return () => {
-      mounted = false;
+      mounted = false;clearInterval(timer);
     };
   }, []);
 

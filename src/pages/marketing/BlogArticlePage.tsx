@@ -1,0 +1,5 @@
+import {useParams,Link} from "react-router-dom";
+import {usePublicContent} from "../../features/marketing/hooks/usePublicContent";
+import type {PublicPost} from "../../features/marketing/sections/BlogPreview";
+import {useCallback} from "react";
+export default function BlogArticlePage(){const {slug}=useParams();const query=useCallback((q:any)=>q.is("tournament_id",null).is("deleted_at",null).eq("is_published",true).eq("slug",slug),[slug]);const {rows,error}=usePublicContent<PublicPost>("blog_posts",query);const p=rows[0];return <main className="mx-auto max-w-3xl space-y-6 p-6 sm:py-16"><Link to="/blog" className="text-sm font-semibold text-[var(--color-primary-ink)]">← All articles</Link>{p?<><title>{p.title} · Scorio</title><h1 className="text-4xl font-bold">{p.title}</h1>{p.cover_image_url&&<img src={p.cover_image_url} alt="" className="w-full rounded-2xl"/>}<p className="text-lg text-[var(--color-muted)]">{p.excerpt}</p><div className="whitespace-pre-wrap leading-relaxed">{p.content}</div></>:<p>{error||"Article unavailable or still loading."}</p>}</main>;}

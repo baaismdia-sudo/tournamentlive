@@ -1,3 +1,4 @@
+import MarketingWebsitePage from "../pages/admin/MarketingWebsitePage";
 import type { RouteObject } from "react-router-dom";
 import { RequireAuth } from "./guards";
 import AdminLayout from "../layouts/AdminLayout";
@@ -18,7 +19,9 @@ import AuditLogsPage from "../pages/admin/AuditLogsPage";
 import ActivityLogsPage from "../pages/admin/ActivityLogsPage";
 import ContactMessagesPage from "../pages/admin/ContactMessagesPage";
 import SupportTicketsPage from "../pages/admin/SupportTicketsPage";
-import EmailTemplatesPage from "../pages/admin/EmailTemplatesPage";
+import OrganizerEmailPage from "../pages/admin/OrganizerEmailPage";
+import ReportsPage from "../pages/admin/ReportsPage";
+import ContentWorkspace from "../pages/admin/ContentWorkspace";
 import UserManagementPage from "../pages/admin/UserManagementPage";
 import AdminTournamentsPage from "../pages/admin/AdminTournamentsPage";
 import AdminSubscriptionsPage from "../pages/admin/AdminSubscriptionsPage";
@@ -28,10 +31,6 @@ import AdminPlayersPage from "../pages/admin/AdminPlayersPage";
 import AdminMatchesPage from "../pages/admin/AdminMatchesPage";
 import AdminRolesPermissionsPage from "../pages/admin/AdminRolesPermissionsPage";
 import AdminNotificationsPage from "../pages/admin/AdminNotificationsPage";
-import AdminNewsPage from "../pages/admin/AdminNewsPage";
-import AdminGalleryPage from "../pages/admin/AdminGalleryPage";
-import AdminSponsorsPage from "../pages/admin/AdminSponsorsPage";
-import AdminMediaLibraryPage from "../pages/admin/AdminMediaLibraryPage";
 import AdminWebhookLogsPage from "../pages/admin/AdminWebhookLogsPage";
 import AdminApiKeysPage from "../pages/admin/AdminApiKeysPage";
 import MonitoringPage from "../pages/admin/MonitoringPage";
@@ -53,11 +52,11 @@ import ComingSoonPage from "../pages/admin/ComingSoonPage";
 // for those requires a schema migration first, which wasn't done silently.
 // "reports" and "backup" have no dedicated table/feature to back them either.
 const DEFERRED_PATHS = [
-  "website-builder", "homepage-builder", "navigation-builder", "footer-builder",
+
    
-  "live-scores",
-  "cms",   
-  "reports", "backup",
+
+
+  "backup",
 ];
 
 export const adminRoutes: RouteObject[] = [
@@ -74,6 +73,10 @@ export const adminRoutes: RouteObject[] = [
       { path: "rental-enquiries", element: <RentalEnquiriesPage /> },
       { path: "custom-domains", element: <CustomDomainsPage /> },
       { path: "themes", element: <ThemeManagerPage /> },
+      {path:"website-builder",element:<MarketingWebsitePage key="all"/>},
+      {path:"homepage-builder",element:<MarketingWebsitePage key="home" mode="Homepage"/>},
+      {path:"navigation-builder",element:<MarketingWebsitePage key="nav" mode="Navigation"/>},
+      {path:"footer-builder",element:<MarketingWebsitePage key="footer" mode="Footer"/>},
       { path: "white-label", element: <WhiteLabelPage /> },
       { path: "business", element: <BusinessDashboardPage /> },
       { path: "customers", element: <CustomersPage /> },
@@ -87,7 +90,11 @@ export const adminRoutes: RouteObject[] = [
       { path: "activity-logs", element: <ActivityLogsPage /> },
       { path: "contact-messages", element: <ContactMessagesPage /> },
       { path: "support-tickets", element: <SupportTicketsPage /> },
-      { path: "email-templates", element: <EmailTemplatesPage /> },
+      { path: "organizer-emails", element: <OrganizerEmailPage /> },
+      {path:"email-templates",element:<OrganizerEmailPage/>},
+      {path:"reports",element:<ReportsPage/>},
+      {path:"cms",element:<ContentWorkspace key="cms" kind="custom_pages"/>},
+      {path:"live-scores",element:<AdminMatchesPage/>},
       { path: "users", element: <UserManagementPage /> },
       { path: "tournaments", element: <AdminTournamentsPage /> },
       { path: "subscriptions", element: <AdminSubscriptionsPage /> },
@@ -97,11 +104,11 @@ export const adminRoutes: RouteObject[] = [
       { path: "matches", element: <AdminMatchesPage /> },
       { path: "roles", element: <AdminRolesPermissionsPage /> },
       { path: "notifications", element: <AdminNotificationsPage /> },
-      { path: "news", element: <AdminNewsPage /> },
-      { path: "gallery", element: <AdminGalleryPage /> },
-      { path: "sponsors", element: <AdminSponsorsPage /> },
+      { path: "news", element: <ContentWorkspace key="news" kind="news"/> },
+      { path: "gallery", element: <ContentWorkspace key="gallery" kind="gallery"/> },
+      { path: "sponsors", element: <ContentWorkspace key="sponsors" kind="sponsors"/> },
       { path: "testimonials", element: <AdminTestimonialsPage /> },
-      { path: "media-library", element: <AdminMediaLibraryPage /> },
+      { path: "media-library", element: <ContentWorkspace key="media_library" kind="media_library"/> },
       { path: "webhook-logs", element: <AdminWebhookLogsPage /> },
       { path: "api-keys", element: <AdminApiKeysPage /> },
       { path: "monitoring", element: <MonitoringPage /> },

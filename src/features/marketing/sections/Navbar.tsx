@@ -1,3 +1,5 @@
+import {usePlatformSettings} from "../../../contexts/PlatformSettingsContext";
+import {marketingContent} from "../hooks/siteContent";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,6 +18,8 @@ const NAV_LINKS = [
 ];
 
 export function Navbar({ isDark, onToggleDark }: { isDark: boolean; onToggleDark: () => void }) {
+  const content=marketingContent(usePlatformSettings().marketing_content);
+  const links=NAV_LINKS.filter(l=>content.nav.includes(l.to));
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -26,7 +30,7 @@ export function Navbar({ isDark, onToggleDark }: { isDark: boolean; onToggleDark
         </Link>
 
         <div className="hidden items-center gap-7 lg:flex">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.to}
               to={link.to}
@@ -77,7 +81,7 @@ export function Navbar({ isDark, onToggleDark }: { isDark: boolean; onToggleDark
             className="overflow-hidden border-t border-[var(--color-border)] bg-[var(--color-background)] lg:hidden"
           >
             <div className="flex flex-col gap-1 px-4 py-4">
-              {NAV_LINKS.map((link) => (
+              {links.map((link) => (
                 <Link
                   key={link.to}
                   to={link.to}

@@ -21,6 +21,7 @@ export interface EnquiryInput {
   expectedTeams?: number;
   expectedPlayers?: number;
   message?: string;
+  couponCode?: string;
 }
 
 /**
@@ -65,7 +66,8 @@ export async function submitRentalEnquiry(input: EnquiryInput): Promise<{ whatsa
     expected_teams: input.expectedTeams ?? null,
     expected_players: input.expectedPlayers ?? null,
     message: input.message ?? null,
-  }).select("id,quoted_plan_name,quoted_price_cents,quoted_currency,quoted_duration").single();
+    coupon_code: input.couponCode?.trim().toUpperCase() || null,
+  }).select("id,quoted_plan_name,quoted_price_cents,quoted_currency,quoted_duration,coupon_code,coupon_discount_cents").single();
   if (error) {
     // A lost enquiry is a lost customer — always an issue, never just a toast.
     req.fail(error);
@@ -91,6 +93,7 @@ export async function submitRentalEnquiry(input: EnquiryInput): Promise<{ whatsa
     `Sport: ${input.sport}`,
     `Rental Plan: ${enquiry.quoted_plan_name ?? plan?.name ?? "—"}`,
     `Quoted price: ${money(enquiry.quoted_price_cents ?? plan?.price_cents,enquiry.quoted_currency ?? plan?.currency ?? "INR")}`,
+    ...(enquiry.coupon_code ? [`Coupon: ${enquiry.coupon_code} (saved ${money(enquiry.coupon_discount_cents,enquiry.quoted_currency)})`] : []),
     `Duration: ${rentalDurations[enquiry.quoted_duration ?? plan?.duration] ?? "—"}`,
     `Requested activation: ${input.requestedStartAt ? new Date(input.requestedStartAt).toLocaleString("en-IN") : "As soon as possible"}`,
     `Start Date: ${input.tournamentStartsAt || "—"}`,

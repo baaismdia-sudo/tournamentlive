@@ -1,3 +1,5 @@
+import {usePlatformSettings} from "../../../contexts/PlatformSettingsContext";
+import {marketingContent} from "../hooks/siteContent";
 import { ArrowRight, Play, Code2, Zap, Goal, CircleDot, Gamepad2, Users, Swords, Menu, Shield, Flag } from "lucide-react";
 import { Button } from "../components/Button";
 import "./Hero.css";
@@ -32,11 +34,12 @@ function ProductPreview() {
 }
 const sports = [{name:"Football",icon:Goal},{name:"Cricket",icon:Flag},{name:"Volleyball",icon:CircleDot},{name:"Kabaddi",icon:Users},{name:"Badminton",icon:Swords},{name:"eFootball",icon:Gamepad2}];
 export function Hero() {
+  const content=marketingContent(usePlatformSettings().marketing_content);
   return <section className="scorio-hero" aria-labelledby="scorio-hero-title">
     <div className="scorio-hero-inner">
       <div className="scorio-hero-copy">
-        <h1 id="scorio-hero-title">Your tournament.<br/>Your website.<br/><span>Live in minutes.</span></h1>
-        <p className="scorio-hero-description">Rent your own branded tournament website with live scores, fixtures and standings. Create, manage and share — all in one place.</p>
+        <h1 id="scorio-hero-title">{content.headline1}<br/>{content.headline2}<br/><span>{content.headline3}</span></h1>
+        <p className="scorio-hero-description">{content.subtitle}</p>
         <div className="scorio-hero-actions"><Button to="/pricing" size="lg">Explore rental plans <ArrowRight size={19}/></Button><Button to="/demo" variant="ghost" size="lg"><Play size={19}/> View live demo</Button></div>
         <div className="scorio-hero-benefits"><span><Code2 size={20}/> No coding required</span><span><Zap size={20}/> Live updates</span></div>
       </div>

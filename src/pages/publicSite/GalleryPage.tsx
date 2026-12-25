@@ -14,10 +14,13 @@ export default function GalleryPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase.from("gallery").select("id, caption, media:media_library(file_url)").eq("tournament_id", tournament.id).order("sort_order").then(({ data }) => {
-      setImages(((data ?? []) as unknown as { id: string; caption: string | null; media: { file_url: string } | null }[]).map((g) => ({ id: g.id, caption: g.caption, url: g.media?.file_url ?? "" })).filter((g) => g.url));
+    const load=()=>{
+    supabase.from("gallery").select("id, caption, media:media_library(file_url,deleted_at)").eq("tournament_id", tournament.id).order("sort_order").then(({ data }) => {
+      setImages(((data ?? []) as unknown as { id: string; caption: string | null; media: { file_url: string; deleted_at: string|null } | null }[]).map((g) => ({ id: g.id, caption: g.caption, url: !g.media?.deleted_at ? g.media?.file_url ?? "" : "" })).filter((g) => g.url));
       setIsLoading(false);
     });
+    };
+    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
   }, [tournament.id]);
 
   return (

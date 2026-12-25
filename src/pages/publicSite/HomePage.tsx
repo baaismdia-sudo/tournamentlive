@@ -48,11 +48,12 @@ export default function HomePage() {
     return()=>{active=false;window.clearInterval(timer);};
   },[tournament.id,tournament.sport]);
   useEffect(() => {
+    const load=()=>{
     supabase.from("teams").select("id, name, logo_url, coach_name, manager_name").eq("tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setTeams(data ?? []));
     supabase.from("players").select("id, full_name, photo_url, jersey_number, position, nationality, teams!players_team_id_fkey!inner(tournament_id)").eq("teams.tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setPlayers(data ?? []));
-    supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).order("published_at", { ascending: false }).limit(3).then(({ data }) => setNews(data ?? []));
-    supabase.from("sponsors").select("id, name, logo_url, website_url, tier").eq("tournament_id", tournament.id).then(({ data }) => setSponsors(data ?? []));
-    supabase.from("gallery").select("id, caption, media:media_library(file_url)").eq("tournament_id", tournament.id).order("sort_order").limit(8).then(({ data }) => setGalleryImages(data ?? []));
+    supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).is("deleted_at",null).order("published_at", { ascending: false }).limit(3).then(({ data }) => setNews(data ?? []));
+    supabase.from("sponsors").select("id, name, logo_url, website_url, tier").eq("tournament_id", tournament.id).eq("homepage_visible",true).then(({ data }) => setSponsors(data ?? []));
+    supabase.from("gallery").select("id, caption, media:media_library(file_url,deleted_at)").eq("tournament_id", tournament.id).order("sort_order").limit(8).then(({ data }) => setGalleryImages((data??[]).filter((r:any)=>r.media?.file_url&&!r.media.deleted_at)));
 
     Promise.all([
       supabase.from("teams").select("id", { count: "exact" }).limit(1).eq("tournament_id", tournament.id).is("deleted_at", null),
@@ -60,6 +61,8 @@ export default function HomePage() {
     ]).then(([teamsCount, matchesCount]) => {
       setStats({ teams: teamsCount.count, matches: matchesCount.count });
     });
+    };
+    load();const timer=window.setInterval(load,15000);return()=>clearInterval(timer);
   }, [tournament.id]);
 
   useEffect(() => {

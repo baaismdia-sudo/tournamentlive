@@ -15,10 +15,13 @@ export default function SponsorsPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const load=()=>{
     supabase.from("sponsors").select("*").eq("tournament_id", tournament.id).order("sort_order").then(({ data }) => {
       setSponsors(data ?? []);
       setIsLoading(false);
     });
+    };
+    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
   }, [tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading sponsors..." />;

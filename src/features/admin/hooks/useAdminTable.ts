@@ -39,8 +39,7 @@ export function useAdminTable<T extends { id: string }>(table: string, searchCol
     await reload();
   };
   const remove = async (id: string) => {
-    await deleteRow(table, id);
-    await reload();
+    try { await deleteRow(table, id); await reload(); } catch (err) { setError(getErrorMessage(err)); }
   };
 
   return {

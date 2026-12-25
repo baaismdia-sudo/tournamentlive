@@ -1,3 +1,6 @@
+import {usePlatformSettings} from "../../contexts/PlatformSettingsContext";
+import {marketingContent} from "../../features/marketing/hooks/siteContent";
+import {PlatformAd} from "../../features/marketing/components/PlatformAd";
 import { Suspense, lazy } from "react";
 import { Seo, OrganizationSchema } from "../../components/seo/Seo";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -30,6 +33,7 @@ function SectionFallback() {
 
 export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
+  const sections=marketingContent(usePlatformSettings().marketing_content).sections;
 
   return (
     <div className="min-h-screen bg-[var(--color-surface)]">
@@ -45,22 +49,24 @@ export default function LandingPage() {
 
       <main>
         <Hero />
+        <PlatformAd placement="header"/>
         <TrustedBy />
-        <Features />
+        {sections.includes("features")&&<Features />}
+        <PlatformAd placement="in_feed"/><PlatformAd placement="sidebar"/>
 
-        <Suspense fallback={<SectionFallback />}><LiveDemo /></Suspense>
-        <Suspense fallback={<SectionFallback />}><HowItWorks /></Suspense>
-        <Suspense fallback={<SectionFallback />}><SupportedSports /></Suspense>
-        <Suspense fallback={<SectionFallback />}><WhyChooseUs /></Suspense>
-        <Suspense fallback={<SectionFallback />}><LiveScoreShowcase /></Suspense>
-        <Suspense fallback={<SectionFallback />}><Pricing /></Suspense>
-        <Suspense fallback={<SectionFallback />}><Testimonials /></Suspense>
-        <Suspense fallback={<SectionFallback />}><Faq /></Suspense>
-        <Suspense fallback={<SectionFallback />}><BlogPreview /></Suspense>
-        <Suspense fallback={<SectionFallback />}><CtaSection /></Suspense>
+        {sections.includes("demo")&&<Suspense fallback={<SectionFallback />}><LiveDemo /></Suspense>}
+        {sections.includes("steps")&&<Suspense fallback={<SectionFallback />}><HowItWorks /></Suspense>}
+        {sections.includes("sports")&&<Suspense fallback={<SectionFallback />}><SupportedSports /></Suspense>}
+        {sections.includes("why")&&<Suspense fallback={<SectionFallback />}><WhyChooseUs /></Suspense>}
+        {sections.includes("scores")&&<Suspense fallback={<SectionFallback />}><LiveScoreShowcase /></Suspense>}
+        {sections.includes("pricing")&&<Suspense fallback={<SectionFallback />}><Pricing /></Suspense>}
+        {sections.includes("testimonials")&&<Suspense fallback={<SectionFallback />}><Testimonials /></Suspense>}
+        {sections.includes("faq")&&<Suspense fallback={<SectionFallback />}><Faq /></Suspense>}
+        {sections.includes("blog")&&<Suspense fallback={<SectionFallback />}><BlogPreview /></Suspense>}
+        {sections.includes("cta")&&<Suspense fallback={<SectionFallback />}><CtaSection /></Suspense>}
       </main>
 
-      <Footer />
+      <PlatformAd placement="footer"/><Footer />
     </div>
   );
 }

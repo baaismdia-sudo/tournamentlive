@@ -13,11 +13,14 @@ export default function NewsArticlePage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const load=()=>{
     if (!articleSlug) return;
-    supabase.from("news").select("*").eq("tournament_id", tournament.id).eq("slug", articleSlug).eq("is_published", true).single().then(({ data }) => {
+    supabase.from("news").select("*").eq("tournament_id", tournament.id).eq("slug", articleSlug).eq("is_published", true).is("deleted_at",null).single().then(({ data }) => {
       setArticle(data);
       setIsLoading(false);
     });
+    };
+    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
   }, [articleSlug, tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading article..." />;

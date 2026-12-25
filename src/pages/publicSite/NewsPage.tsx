@@ -14,10 +14,13 @@ export default function NewsPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).order("published_at", { ascending: false }).then(({ data }) => {
+    const load=()=>{
+    supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).is("deleted_at",null).order("published_at", { ascending: false }).then(({ data }) => {
       setArticles(data ?? []);
       setIsLoading(false);
     });
+    };
+    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
   }, [tournament.id]);
 
   const filtered = search ? articles.filter((a) => a.title.toLowerCase().includes(search.toLowerCase())) : articles;

@@ -1,3 +1,5 @@
+import {usePlatformSettings} from "../../../contexts/PlatformSettingsContext";
+import {marketingContent} from "../hooks/siteContent";
 import { Link } from "react-router-dom";
 import { Instagram, Mail, Phone, MessageCircle } from "lucide-react";
 import { NewsletterForm } from "../components/NewsletterForm";
@@ -12,6 +14,7 @@ const COLUMNS = [
 
 export function Footer() {
   const contact=usePlatformContact();
+  const content=marketingContent(usePlatformSettings().marketing_content);
   return (
     <footer className="overflow-hidden bg-[#0A0F1D] px-4 pt-16 text-white/70 sm:px-6">
       <div className="mx-auto max-w-7xl">
@@ -19,7 +22,7 @@ export function Footer() {
           <div className="sm:col-span-2 lg:col-span-1">
             <BrandLogo height={34} tone="onDark" />
             <p className="mt-3 text-sm leading-relaxed text-white/60">
-              Live scores &amp; tournament management. Fixtures, ball-by-ball scoring, standings, and a branded tournament website — all in one place.
+              {content.footer}
             </p>
             <a href={"mailto:"+contact.email} className="mt-4 flex items-center gap-2 break-all text-sm text-white/70 hover:text-white"><Mail size={15} className="shrink-0"/> {contact.email}</a>
             <a href={"tel:"+contact.phone.replace(/[^+\d]/g,"")} className="mt-2 flex items-center gap-2 text-sm text-white/70 hover:text-white"><Phone size={15}/> {contact.phone}</a>
@@ -44,13 +47,13 @@ export function Footer() {
             </div>
           ))}
 
-          <div>
+          {content.newsletter&&<div>
             <p className="text-sm font-semibold text-white">Subscribe</p>
             <p className="mt-3 text-sm text-white/60">Get the latest tournament tech updates &amp; features.</p>
             <div className="mt-4 [&_input]:!bg-white/5 [&_input]:!border-white/15 [&_input]:!text-[var(--color-on-primary)] [&_input]:placeholder:!text-white/40 [&_button]:!bg-[var(--color-primary)] [&_button]:!text-[#0A0F1D]">
               <NewsletterForm />
             </div>
-          </div>
+          </div>}
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 py-6 sm:flex-row">

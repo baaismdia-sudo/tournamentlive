@@ -50,12 +50,15 @@ export default function CouponsPage() {
     setFormError(null);
     setIsSaving(true);
     try {
+      if (!/^[A-Z0-9_-]{2,40}$/.test(form.code.trim().toUpperCase())) throw new Error("Enter 2–40 letters, numbers, hyphens or underscores.");
+      if (!Number.isFinite(Number(form.discount_value)) || Number(form.discount_value)<=0 || (form.discount_type==="percentage" && Number(form.discount_value)>100)) throw new Error("Invalid discount value.");
+      if (form.max_redemptions && (!Number.isInteger(Number(form.max_redemptions)) || Number(form.max_redemptions)<1)) throw new Error("Maximum redemptions must be a positive integer.");
       const values = {
-        code: form.code.toUpperCase(),
+        code: form.code.trim().toUpperCase(),
         discount_type: form.discount_type,
         discount_value: Number(form.discount_value),
         max_redemptions: form.max_redemptions ? Number(form.max_redemptions) : null,
-        valid_until: form.valid_until || null,
+        valid_until: form.valid_until ? new Date(form.valid_until+"T23:59:59+05:30").toISOString() : null,
         is_active: form.is_active,
       };
       if (editing) await table.update(editing.id, values);
@@ -88,7 +91,7 @@ export default function CouponsPage() {
       <title>Coupons · Scorio Admin</title>
       <AdminDataTable
         title="Coupons"
-        description="Discount codes redeemable at checkout."
+        description="Discounts validated when an organizer submits a rental request. Fixed amounts are in INR; usage is reserved on submission."
         columns={columns}
         rows={table.rows}
         isLoading={table.isLoading}

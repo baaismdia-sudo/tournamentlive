@@ -12,11 +12,14 @@ export default function CustomPageView() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const load=()=>{
     if (!pageSlug) return;
     supabase.from("custom_pages").select("title, content").eq("tournament_id", tournament.id).eq("slug", pageSlug).eq("is_published", true).single().then(({ data }) => {
       setPage(data);
       setIsLoading(false);
     });
+    };
+    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
   }, [pageSlug, tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading page..." />;

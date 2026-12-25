@@ -1,3 +1,4 @@
+import {usePlatformSettings} from "../../../contexts/PlatformSettingsContext";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
@@ -9,11 +10,13 @@ import { X } from "lucide-react";
  */
 export function AnnouncementBar() {
   const [dismissed, setDismissed] = useState(false);
-  if (dismissed) return null;
+  const {announcement_bar}=usePlatformSettings();
+  const message=typeof announcement_bar==="string"?announcement_bar:"New: ball-by-ball cricket scoring with a live public scoreboard.";
+  if (dismissed||!message.trim()) return null;
 
   return (
     <div className="relative flex items-center justify-center gap-2 bg-[var(--color-primary)] px-10 py-2 text-center text-sm font-medium text-[var(--color-on-primary)]">
-      <span>New: ball-by-ball cricket scoring with a live public scoreboard.</span>
+      <span>{message}</span>
       <Link to="/register" className="whitespace-nowrap font-bold underline underline-offset-2">
         Start free
       </Link>

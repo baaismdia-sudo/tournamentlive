@@ -1,3 +1,4 @@
+import {usePlatformSettings} from "../../contexts/PlatformSettingsContext";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -15,6 +16,7 @@ import { getErrorMessage } from "../../lib/errors";
 const MAX_ATTEMPTS_BEFORE_WARNING = 3;
 
 export default function LoginPage() {
+  const platform=usePlatformSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const explicitRedirect = (location.state as { from?: string } | null)?.from;
@@ -85,7 +87,7 @@ export default function LoginPage() {
   return (
     <AuthLayout title="Welcome back" subtitle="Log in to manage your tournaments" seoTitle="Log In">
       <div className="space-y-5">
-        <GoogleButton onClick={handleGoogleLogin} isLoading={isGoogleLoading} />
+        {platform.google_login_enabled!==false&&<GoogleButton onClick={handleGoogleLogin} isLoading={isGoogleLoading} />}
 
         <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
           <div className="h-px flex-1 bg-[var(--color-border)]" />

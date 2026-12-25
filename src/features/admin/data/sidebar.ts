@@ -82,7 +82,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     title: "Communication",
     items: [
       { label: "Notifications", to: "/admin/notifications", icon: Bell },
-      { label: "Email Templates", to: "/admin/email-templates", icon: Mail },
+      { label: "Organizer Emails", to: "/admin/organizer-emails", icon: Mail },
       { label: "Support Tickets", to: "/admin/support-tickets", icon: LifeBuoy },
       { label: "Contact Messages", to: "/admin/contact-messages", icon: Inbox },
     ],

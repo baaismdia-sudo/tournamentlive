@@ -14,6 +14,8 @@ export async function fetchTable<T>(
   const from = (opts.page - 1) * opts.pageSize;
   const to = from + opts.pageSize - 1;
   let query = supabase.from(table).select("*", { count: "exact" });
+  if (["blog_posts","faq","advertisements"].includes(table)) query = query.is("tournament_id", null);
+  if (["news","media_library","blog_posts"].includes(table)) query = query.is("deleted_at", null);
   if (opts.search && opts.searchColumn) {
     query = query.ilike(opts.searchColumn, `%${opts.search}%`);
   }
@@ -24,17 +26,17 @@ export async function fetchTable<T>(
 }
 
 export async function createRow(table: string, values: Record<string, unknown>) {
-  const { error } = await supabase.from(table).insert(values);
+  const { error } = await supabase.from(table).insert(values).select("id").single();
   if (error) throw error;
 }
 
 export async function updateRow(table: string, id: string, values: Record<string, unknown>) {
-  const { error } = await supabase.from(table).update(values).eq("id", id);
+  const { error } = await supabase.from(table).update(values).eq("id", id).select("id").single();
   if (error) throw error;
 }
 
 export async function deleteRow(table: string, id: string) {
-  const { error } = await supabase.from(table).delete().eq("id", id);
+  const { error } = await (["news","media_library","blog_posts"].includes(table) ? supabase.from(table).update({deleted_at:new Date().toISOString()}) : supabase.from(table).delete()).eq("id", id).select("id").single();
   if (error) throw error;
 }
 
@@ -45,6 +47,6 @@ export async function getSystemSettings() {
 }
 
 export async function updateSystemSetting(key: string, value: unknown) {
-  const { error } = await supabase.from("system_settings").update({ value }).eq("key", key);
+  const { error } = await supabase.from("system_settings").upsert({ key, value }, {onConflict:"key"}).select("key").single();
   if (error) throw error;
 }

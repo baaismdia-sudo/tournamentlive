@@ -15,7 +15,7 @@ interface TournamentOption { id: string; name: string; sport: string; rental_pla
 const emptyForm = {
   rentalPlanId: "", tournamentId: "", fullName: "", organizationName: "", tournamentName: "", sport: "",
   country: "India", state: "", city: "", contactEmail: "", contactPhone: "", whatsappNumber: "",
-  requestedStartAt: "", tournamentStartsAt: "", tournamentEndsAt: "", expectedTeams: "", expectedPlayers: "", message: "",
+  requestedStartAt: "", tournamentStartsAt: "", tournamentEndsAt: "", expectedTeams: "", expectedPlayers: "", message: "", couponCode: "",
 };
 
 export default function RentalEnquiryPage() {
@@ -62,7 +62,7 @@ export default function RentalEnquiryPage() {
         tournamentStartsAt: form.tournamentStartsAt || undefined, tournamentEndsAt: form.tournamentEndsAt || undefined,
         expectedTeams: form.expectedTeams ? Number(form.expectedTeams) : undefined,
         expectedPlayers: form.expectedPlayers ? Number(form.expectedPlayers) : undefined,
-        message: form.message,
+        message: form.message, couponCode: form.couponCode,
       });
       setSubmitted(result);
     } catch (err) {
@@ -123,6 +123,7 @@ export default function RentalEnquiryPage() {
             <TextField label="Expected players" type="number" value={form.expectedPlayers} onChange={(v) => setForm((f) => ({ ...f, expectedPlayers: v }))} />
           </div>
 
+          <TextField label="Coupon code (optional)" value={form.couponCode} onChange={v=>setForm(f=>({...f,couponCode:v.toUpperCase()}))}/><p className="text-xs text-[var(--color-muted)]">The discount is validated and applied to your saved quote before WhatsApp confirmation.</p>
           <TextAreaField label="Additional notes (optional)" value={form.message} onChange={(v) => setForm((f) => ({ ...f, message: v }))} />
 
           <button type="submit" disabled={isSubmitting||!tournaments.length} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60">
