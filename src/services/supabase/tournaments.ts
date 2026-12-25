@@ -39,14 +39,26 @@ export async function createTournament(payload: CreateTournamentPayload) {
   return tournament;
 }
 
-export async function publishTournament(tournamentId: string) {
-  const { error } = await supabase.from("tournaments").update({ status: "active" }).eq("id", tournamentId);
+export function canChangeWebsiteVisibility(t: {status:string; subscription_id:string|null; rental_starts_at:string|null; rental_ends_at:string|null}) {
+  const now = Date.now();
+  return !!t.subscription_id && ["active","expiring"].includes(t.status)
+    && !!t.rental_starts_at && Date.parse(t.rental_starts_at) <= now
+    && !!t.rental_ends_at && Date.parse(t.rental_ends_at) > now;
+}
+
+export async function setWebsiteVisibility(tournamentId: string, isPublic: boolean) {
+  const { data, error } = await supabase.from("tournaments")
+    .update({ is_public: isPublic }).eq("id", tournamentId).select("id,is_public").single();
   if (error) throw error;
+  if (!data || data.is_public !== isPublic) throw new Error("Website visibility was not updated.");
+}
+
+export async function publishTournament(tournamentId: string) {
+  await setWebsiteVisibility(tournamentId, true);
 }
 
 export async function unpublishTournament(tournamentId: string) {
-  const { error } = await supabase.from("tournaments").update({ status: "draft" }).eq("id", tournamentId);
-  if (error) throw error;
+  await setWebsiteVisibility(tournamentId, false);
 }
 
 export async function archiveTournament(tournamentId: string) {
