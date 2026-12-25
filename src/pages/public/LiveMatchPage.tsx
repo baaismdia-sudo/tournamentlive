@@ -1,7 +1,7 @@
 import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { MapPin, Cloud, Users as UsersIcon } from "lucide-react";
+import { useParams, Link } from "react-router-dom";
+import { MapPin, Cloud, Users as UsersIcon, ArrowLeft, Trophy, Share2, CalendarDays } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useRealtimeMatch } from "../../features/live/hooks/useRealtimeMatch";
 import { Scoreboard } from "../../features/live/components/Scoreboard";
@@ -31,6 +31,7 @@ export default function LiveMatchPage() {
   const [now,setNow]=useState(Date.now());
   const archived=!!tournamentAccess&&isTournamentArchive(tournamentAccess,now);
   const [tournamentName, setTournamentName] = useState("");
+  const [tournamentSlug,setTournamentSlug]=useState("");
   const [homeTeam, setHomeTeam] = useState<TeamInfo | null>(null);
   const [awayTeam, setAwayTeam] = useState<TeamInfo | null>(null);
   const [lineups, setLineups] = useState<LineupRow[]>([]);
@@ -53,7 +54,7 @@ export default function LiveMatchPage() {
 
   useEffect(()=>{
     if(!match?.tournament_id)return;let active=true;
-    const load=()=>supabase.from("tournaments").select("sport,name,status,rental_ends_at").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentAccess(data);setNow(Date.now());}});
+    const load=()=>supabase.from("tournaments").select("sport,name,slug,status,rental_ends_at").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentSlug(data.slug);setTournamentAccess(data);setNow(Date.now());}});
     void load();const timer=window.setInterval(load,15000);const channel=supabase.channel(`live-rental:${match.tournament_id}`).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${match.tournament_id}`},()=>void load()).subscribe();
     return()=>{active=false;window.clearInterval(timer);void supabase.removeChannel(channel);};
   },[match?.tournament_id]);
@@ -81,22 +82,22 @@ export default function LiveMatchPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-6">
+    <div className="mx-auto min-h-screen max-w-4xl space-y-5 px-4 py-5 sm:space-y-7 sm:px-6 sm:py-8">
       <Seo title={shareText} description={`Live score for ${shareText} in ${tournamentName}`} path={`/live/${match.id}`} />
 
-      <p className="text-center text-xs font-medium uppercase tracking-wide text-[var(--color-muted)]">{tournamentName} {match.round && `· ${match.round}`}</p>
+      <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{tournamentSlug&&<Link to={`/tournament/${tournamentSlug}`} aria-label="Back to tournament" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]"><ArrowLeft size={18}/></Link>}<div className="min-w-0"><p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--color-muted)]"><Trophy size={13}/> {tournamentName||"Tournament"}</p><h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-heading)] sm:text-2xl">{match.round||"Match centre"}</h1></div></div><span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold capitalize text-[var(--color-muted)]">{sport}</span></header>
 
       {archived&&<p role="status" className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm text-[var(--color-muted)]">Archived tournament · Last recorded scores and match events. Live updates have ended.</p>}
       {sport.toLowerCase() === "cricket" ? (
         <CricketUmpireView liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} players={teamPlayers} archived={archived}/>
       ) : (
-        <Scoreboard match={match} liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} archived={archived}/>
+        <Scoreboard match={match} liveScore={liveScore} homeTeam={homeTeam} awayTeam={awayTeam} archived={archived} premium/>
       )}
 
       {!archived&&stream?.is_active && <StreamEmbed streamUrl={stream.stream_url} provider={stream.provider} />}
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--color-muted)]">
-        {venueDetail && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-xs text-[var(--color-muted)]">
+        {match.scheduled_at&&<span className="flex items-center gap-1.5"><CalendarDays size={14}/>{new Date(match.scheduled_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</span>}{venueDetail && (
           <a href={venueDetail.google_maps_url ?? "#"} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-[var(--color-primary-ink)]">
             <MapPin size={13} /> {venueDetail.name}{venueDetail.city && `, ${venueDetail.city}`}
           </a>
@@ -105,7 +106,7 @@ export default function LiveMatchPage() {
         {match.attendance && <span className="flex items-center gap-1"><UsersIcon size={13} /> {match.attendance.toLocaleString()} attendance</span>}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5"><h2 className="flex items-center gap-2 text-sm font-bold text-[var(--color-heading)]"><Share2 size={16}/> Share match</h2><div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <ShareBar url={shareUrl} text={shareText} qrLabel={shareText} />
         <MatchReportButton
           data={{
@@ -114,15 +115,15 @@ export default function LiveMatchPage() {
             tournamentName, venueName: venueDetail?.name, attendance: match.attendance,
           }}
         />
-      </div>
+      </div></section>
 
-      <div className="flex gap-1 overflow-x-auto border-b border-[var(--color-border)]">
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 [scrollbar-width:none]" role="tablist" aria-label="Match details">
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-              tab === t.key ? "border-[var(--color-primary)] text-[var(--color-primary-ink)]" : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
+            onClick={() => setTab(t.key)} role="tab" aria-selected={tab===t.key}
+            className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+              tab === t.key ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]" : "text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)] hover:text-[var(--color-text)]"
             }`}
           >
             {t.label}
@@ -130,23 +131,24 @@ export default function LiveMatchPage() {
         ))}
       </div>
 
-      <div>
+      <section role="tabpanel" className="min-h-[180px] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
         {tab === "summary" && (
           <div className="space-y-3 text-sm text-[var(--color-text)]">
-            <p>{homeTeam?.name} take on {awayTeam?.name} in {tournamentName}.</p>
+            <h2 className="font-heading text-base font-bold text-[var(--color-heading)]">Match overview</h2><p>{homeTeam?.name??"Home"} vs {awayTeam?.name??"Away"} · {tournamentName}</p>
             {events.filter((e) => !e.undone).length > 0 && (
               <div>
                 <p className="mb-2 font-medium text-[var(--color-heading)]">Key moments</p>
-                <Timeline events={events.slice(-5)} sport={sport} />
+                <Timeline events={events.filter(e=>!e.undone).slice(-5)} sport={sport} />
               </div>
             )}
+            {!events.some(e=>!e.undone)&&<p className="rounded-xl bg-[var(--color-surface-secondary)] px-4 py-3 text-xs text-[var(--color-muted)]">Match events will appear here when recorded.</p>}
           </div>
         )}
         {tab === "timeline" && <Timeline events={events} sport={sport} />}
         {tab === "commentary" && <CommentaryFeed items={commentary} />}
         {tab === "stats" && <StatsPanel sport={sport} matchId={match.id} statLabels={config.statLabels} />}
         {tab === "lineups" && <LineupsPanel lineups={lineups} homeTeamId={match.home_team_id} awayTeamId={match.away_team_id} />}
-      </div>
+      </section>
     </div>
   );
 }

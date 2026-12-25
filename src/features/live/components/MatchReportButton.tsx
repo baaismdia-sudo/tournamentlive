@@ -68,7 +68,7 @@ export function MatchReportButton({ data }: { data: ReportData }) {
 
   return (
     <div className="relative">
-      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium hover:bg-[var(--color-surface-secondary)]">
+      <button onClick={() => setOpen((v) => !v)} type="button" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-xs font-semibold hover:bg-[var(--color-surface-secondary)] sm:text-sm">
         <FileDown size={15} /> Match Report
       </button>
       {open && (

@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { contactDetails, instagramUrl, CONTACT_DEFAULTS } from "../src/features/marketing/hooks/platformContact.ts";
+assert.equal(instagramUrl("@scorio.demo"),"https://www.instagram.com/scorio.demo/");
+assert.equal(instagramUrl("https://www.instagram.com/scorio.demo/?igsh=abc"),"https://www.instagram.com/scorio.demo/");
+assert.equal(instagramUrl("https://malicious.example/scorio"),"");
+assert.equal(instagramUrl("https://instagram.com/reel/123"),"");
+assert.equal(instagramUrl(""),"");
+assert.deepEqual(contactDetails([]),CONTACT_DEFAULTS);
+assert.equal(contactDetails([{key:"contact_email",value:"owner@example.com"},{key:"social_links",value:{instagram:"scorio.demo"}}]).email,"owner@example.com");
+assert.equal(contactDetails([{key:"social_links",value:{instagram:"scorio.demo"}}]).instagram,"https://www.instagram.com/scorio.demo/");
+assert.equal(contactDetails([{key:"contact_phone",value:"+91 1234567890"}]).phone,"+91 1234567890");
+console.log("Platform contact settings tests passed");

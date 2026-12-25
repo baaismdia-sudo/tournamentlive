@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { Youtube, Instagram, Linkedin, Facebook, Mail } from "lucide-react";
+import { Instagram, Mail, Phone, MessageCircle } from "lucide-react";
 import { NewsletterForm } from "../components/NewsletterForm";
+import { usePlatformContact } from "../hooks/usePlatformContact";
 import { BrandLogo } from "../../../components/brand/BrandLogo";
 
 const COLUMNS = [
@@ -9,14 +10,8 @@ const COLUMNS = [
   { title: "Support", links: [{ label: "Help & contact", to: "/contact" }, { label: "Sports we support", to: "/sports" }] },
 ];
 
-const SOCIALS = [
-  { label: "YouTube", href: "https://youtube.com", icon: Youtube },
-  { label: "Instagram", href: "https://instagram.com", icon: Instagram },
-  { label: "LinkedIn", href: "https://linkedin.com", icon: Linkedin },
-  { label: "Facebook", href: "https://facebook.com", icon: Facebook },
-];
-
 export function Footer() {
+  const contact=usePlatformContact();
   return (
     <footer className="overflow-hidden bg-[#0A0F1D] px-4 pt-16 text-white/70 sm:px-6">
       <div className="mx-auto max-w-7xl">
@@ -26,20 +21,11 @@ export function Footer() {
             <p className="mt-3 text-sm leading-relaxed text-white/60">
               Live scores &amp; tournament management. Fixtures, ball-by-ball scoring, standings, and a branded tournament website — all in one place.
             </p>
-            <a href="mailto:hello@scorio.app" className="mt-4 flex items-center gap-2 text-sm text-white/70 hover:text-white">
-              <Mail size={15} /> hello@scorio.app
-            </a>
+            <a href={"mailto:"+contact.email} className="mt-4 flex items-center gap-2 break-all text-sm text-white/70 hover:text-white"><Mail size={15} className="shrink-0"/> {contact.email}</a>
+            <a href={"tel:"+contact.phone.replace(/[^+\d]/g,"")} className="mt-2 flex items-center gap-2 text-sm text-white/70 hover:text-white"><Phone size={15}/> {contact.phone}</a>
             <div className="mt-5 flex gap-3">
-              {SOCIALS.map((s) => (
-                <a
-                  key={s.label}
-                  href={s.href}
-                  aria-label={s.label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-[#00E575] hover:text-[#00E575]"
-                >
-                  <s.icon size={16} />
-                </a>
-              ))}
+              <a href={"https://wa.me/"+contact.whatsapp.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 hover:border-[#00E575] hover:text-[#00E575]"><MessageCircle size={17}/></a>
+              {contact.instagram&&<a href={contact.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 hover:border-pink-400 hover:text-pink-400"><Instagram size={17}/></a>}
             </div>
           </div>
 

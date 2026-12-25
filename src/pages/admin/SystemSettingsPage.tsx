@@ -1,7 +1,9 @@
+import { Phone, Mail, Instagram, MessageCircle, ExternalLink } from "lucide-react";
+import { contactDetails, instagramUrl } from "../../features/marketing/hooks/platformContact";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { PageLoader } from "../../components/ui/LoadingSpinner";
-import { SuccessBanner } from "../../components/ui/ErrorState";
+import { SuccessBanner, ErrorState } from "../../components/ui/ErrorState";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
 
 interface SettingRow {
@@ -14,7 +16,7 @@ interface SettingRow {
 const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Branding", keys: ["website_name", "logo_url", "favicon_url", "primary_color", "secondary_color", "accent_color"] },
   { title: "Localization", keys: ["default_language", "default_timezone", "default_currency"] },
-  { title: "Contact", keys: ["contact_email", "contact_phone", "whatsapp_number"] },
+  
   { title: "Access", keys: ["registration_enabled", "google_login_enabled", "email_verification_required", "default_signup_role", "session_timeout_minutes"] },
   { title: "Platform", keys: ["maintenance_mode"] },
 ];
@@ -29,18 +31,21 @@ export default function SystemSettingsPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [error,setError]=useState("");
   const [savedKey, setSavedKey] = useState<string | null>(null);
 
   useEffect(() => {
     supabase
       .from("system_settings")
       .select("*")
-      .then(({ data }) => {
+      .then(({ data,error }) => {
+        if(error){setError(error.message);setIsLoading(false);return;}
         const map: Record<string, SettingRow> = {};
         const draftMap: Record<string, string> = {};
         (data ?? []).forEach((row) => {
           map[row.key] = row as SettingRow;
           draftMap[row.key] = renderValue(row.value);
+          if(row.key==="social_links"){const social=row.value&&typeof row.value==="object"?row.value as Record<string,unknown>:{};draftMap.instagram=instagramUrl(social.instagram);}
         });
         setSettings(map);
         setDrafts(draftMap);
@@ -50,29 +55,45 @@ export default function SystemSettingsPage() {
 
   const save = async (key: string) => {
     setSavingKey(key);
-    setSavedKey(null);
+    setSavedKey(null);setError("");
     try {
-      const raw = drafts[key];
+      const raw = drafts[key]??"";
       let parsed: unknown = raw;
       if (raw === "true" || raw === "false") parsed = raw === "true";
       else if (!Number.isNaN(Number(raw)) && raw.trim() !== "") parsed = Number(raw);
-      await supabase.from("system_settings").update({ value: parsed }).eq("key", key);
+      if(key==="contact_email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim()))throw new Error("Enter a valid email address.");
+      if(["contact_phone","whatsapp_number"].includes(key)&&(!/^\+?[\d\s()-]+$/.test(raw.trim())||raw.replace(/\D/g,"").length<7||raw.replace(/\D/g,"").length>15))throw new Error("Enter a phone number with country code.");
+      let dbKey=key;
+      if(key==="instagram"){dbKey="social_links";const url=instagramUrl(raw);if(raw.trim()&&!url)throw new Error("Enter a valid Instagram username or profile URL.");const current=settings.social_links?.value;parsed={...(current&&typeof current==="object"&&!Array.isArray(current)?current:{}),instagram:url};}
+      else if(["contact_email","contact_phone","whatsapp_number"].includes(key))parsed=raw.trim();
+      const {data,error}=await supabase.from("system_settings").update({value:parsed}).eq("key",dbKey).select("id,key,value,description").single();
+      if(error||!data)throw new Error(error?.message||"Unable to save setting.");
+      setSettings(prev=>({...prev,[dbKey]:data as SettingRow}));
+      if(key==="instagram")setDrafts(d=>({...d,instagram:instagramUrl((data.value as Record<string,unknown>).instagram)}));
       setSavedKey(key);
-    } finally {
+    } catch(err){setError(err instanceof Error?err.message:"Unable to save setting.");} finally {
       setSavingKey(null);
     }
   };
 
   if (isLoading) return <PageLoader label="Loading system settings..." />;
 
+  const contact=contactDetails(Object.values(settings));
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-8 p-4 sm:p-6">
       <title>System Settings · Scorio Admin</title>
       <div>
         <h1 className="font-heading text-xl font-bold text-[var(--color-heading)]">System Settings</h1>
-        <p className="text-sm text-[var(--color-muted)]">Platform-wide configuration. Changes apply instantly across the SaaS site.</p>
+        <p className="text-sm text-[var(--color-muted)]">Platform-wide configuration. Public contact changes are reflected automatically.</p>
       </div>
 
+      {error&&<ErrorState message={error}/>}
+      <section className="space-y-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-heading text-lg font-bold text-[var(--color-heading)]">Public contact & social links</h2><p className="mt-1 text-xs text-[var(--color-muted)]">These details appear on Scorio’s marketing contact page and footer.</p></div><a href="/contact" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold">View contact page <ExternalLink size={14}/></a></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[{key:"contact_phone",label:"Phone",value:contact.phone,icon:Phone},{key:"whatsapp_number",label:"WhatsApp",value:contact.whatsapp,icon:MessageCircle},{key:"contact_email",label:"Email",value:contact.email,icon:Mail},{key:"instagram",label:"Instagram",value:contact.instagram||"Not configured",icon:Instagram}].map(({key,label,value,icon:Icon})=><div key={key} className="min-w-0 space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-4"><div className="flex items-center gap-2 text-sm font-semibold"><Icon size={17} className="text-[var(--color-primary-ink)]"/>{label}</div><p className="break-all text-xs text-[var(--color-muted)]">Published: {value}</p><input aria-label={label} type={key==="contact_email"?"email":key==="instagram"?"text":"tel"} placeholder={key==="instagram"?"@username or Instagram URL":""} value={drafts[key]??""} onChange={e=>setDrafts(d=>({...d,[key]:e.target.value}))} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 text-sm"/><button disabled={savingKey!==null} onClick={()=>void save(key)} className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-primary)] disabled:opacity-50">{savingKey===key?"Saving…":savedKey===key?"Saved":"Save"}</button></div>)}
+        </div>
+      </section>
       {GROUPS.map((group) => (
         <section key={group.title} className="space-y-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
           <h2 className="font-heading text-sm font-semibold text-[var(--color-heading)]">{group.title}</h2>
@@ -91,7 +112,7 @@ export default function SystemSettingsPage() {
                 </div>
                 <button
                   onClick={() => save(key)}
-                  disabled={savingKey === key}
+                  disabled={savingKey !== null}
                   className="flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
                 >
                   {savingKey === key && <ButtonSpinner />}

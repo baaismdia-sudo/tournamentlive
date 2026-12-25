@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from "react";
 import { Link } from "react-router-dom";
-import { MailCheck } from "lucide-react";
+import { MailCheck, Mail, Phone, Instagram, MessageCircle, ArrowUpRight } from "lucide-react";
+import { usePlatformContact } from "../../features/marketing/hooks/usePlatformContact";
 import { MarketingShell } from "./MarketingShell";
 import { Button } from "../../features/marketing/components/Button";
 import { Features } from "../../features/marketing/sections/Features";
@@ -86,6 +87,7 @@ export function BlogIndexPage() {
 const inputCls = "w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3.5 py-3 text-sm text-[var(--color-heading)] outline-none placeholder:text-[var(--color-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[color:color-mix(in_srgb,var(--color-primary)_25%,transparent)]";
 
 export function ContactPage() {
+  const contact=usePlatformContact();
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +119,18 @@ export function ContactPage() {
     <MarketingShell path="/contact" seoTitle="Contact" seoDescription="Talk to the Scorio team about your tournament."
       eyebrow="Contact" title="Talk to us" subtitle="Questions about rentals, a guided demo, or a custom setup? Send a message and we'll get back to you.">
       <section className="px-4 py-16 sm:px-6">
-        <div className="mx-auto max-w-xl">
+        <div className="mx-auto max-w-5xl grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <aside className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-5 sm:p-7">
+            <h2 className="font-heading text-xl font-bold text-[var(--color-heading)]">Contact Scorio</h2>
+            <p className="text-sm text-[var(--color-muted)]">Reach us directly for tournament website rentals and support.</p>
+            {[
+              {label:"Phone",value:contact.phone,href:"tel:"+contact.phone.replace(/[^+\d]/g,""),icon:Phone},
+              {label:"WhatsApp",value:contact.whatsapp,href:"https://wa.me/"+contact.whatsapp.replace(/\D/g,""),icon:MessageCircle},
+              {label:"Email",value:contact.email,href:"mailto:"+contact.email,icon:Mail},
+              {label:"Instagram",value:contact.instagram?"@"+new URL(contact.instagram).pathname.replace(/\//g,""):"Profile link not set yet",href:contact.instagram,icon:Instagram}
+            ].map(({label,value,href,icon:Icon})=><div key={label} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">{href?<a href={href} target={href.startsWith("https:")?"_blank":undefined} rel="noopener noreferrer" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--color-surface-secondary)] text-[var(--color-primary-ink)]"><Icon size={20}/></span><span className="min-w-0 flex-1"><span className="block text-xs text-[var(--color-muted)]">{label}</span><span className="block break-all text-sm font-semibold text-[var(--color-heading)]">{value}</span></span><ArrowUpRight size={15} className="shrink-0 text-[var(--color-muted)]"/></a>:<div className="flex items-center gap-3"><Instagram size={20}/><div><p className="text-xs text-[var(--color-muted)]">{label}</p><p className="text-sm">{value}</p></div></div>}</div>)}
+          </aside>
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-7">
           {status === "sent" ? (
             <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-8 text-center">
               <MailCheck className="mx-auto text-[var(--color-primary-ink)]" size={36} />
@@ -137,9 +150,10 @@ export function ContactPage() {
               <Button size="lg" className="w-full" onClick={() => undefined}>
                 {status === "sending" ? <ButtonSpinner /> : null} Send message
               </Button>
-              <p className="text-center text-xs text-[var(--color-muted)]">Or email <a className="font-semibold text-[var(--color-primary-ink)]" href="mailto:hello@scorio.app">hello@scorio.app</a></p>
+              <p className="text-center text-xs text-[var(--color-muted)]">Or email <a className="font-semibold text-[var(--color-primary-ink)]" href={"mailto:"+contact.email}>{contact.email}</a></p>
             </form>
           )}
+          </div>
         </div>
       </section>
     </MarketingShell>
@@ -152,6 +166,7 @@ export function ContactPage() {
  * the links in sign-up and the footer don't dead-end while the real text is added.
  */
 export function LegalPlaceholderPage({ kind }: { kind: "terms" | "privacy" }) {
+  const contact=usePlatformContact();
   const name = kind === "terms" ? "Terms of Service" : "Privacy Policy";
   return (
     <MarketingShell path={`/${kind}`} seoTitle={name} seoDescription={`${name} for Scorio.`} eyebrow="Legal" title={name}>
@@ -159,7 +174,7 @@ export function LegalPlaceholderPage({ kind }: { kind: "terms" | "privacy" }) {
         <div className="mx-auto max-w-xl rounded-card border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-8 text-center">
           <p className="text-[var(--color-text)]">Our {name} is being finalised and will be published here shortly.</p>
           <p className="mt-3 text-sm text-[var(--color-muted)]">
-            Questions in the meantime? Email <a className="font-semibold text-[var(--color-primary-ink)]" href="mailto:hello@scorio.app">hello@scorio.app</a>.
+            Questions in the meantime? Email <a className="font-semibold text-[var(--color-primary-ink)]" href={"mailto:"+contact.email}>{contact.email}</a>.
           </p>
         </div>
       </section>
