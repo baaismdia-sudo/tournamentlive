@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ShieldHalf, User, Swords, Globe, Link2, Handshake, Image, Newspaper, UserPlus, X, Copy, ExternalLink, Radio } from "lucide-react";
+import { ShieldHalf, User, Swords, Globe, Link2, Handshake, Image, Newspaper, UserPlus, X, Copy, ExternalLink, Radio, Lock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
+import { useAuth } from "../../contexts/AuthContext";
+import { canChangeWebsiteVisibility, setWebsiteVisibility } from "../../services/supabase/tournaments";
 import { getTournamentUrl } from "../../lib/publicUrls";
 import { PageLoader } from "../../components/ui/LoadingSpinner";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -16,6 +18,7 @@ interface TournamentDetail {
   slug: string;
   description: string | null;
   logo_url: string | null;
+  is_public:boolean; organizer_id:string;
   rental_starts_at:string|null; rental_ends_at:string|null; subscription_id:string|null;
 }
 
@@ -139,6 +142,9 @@ function StaffAssignmentsPanel({ tournamentId }: { tournamentId: string }) {
 }
 
 export default function TournamentDetailPage() {
+  const {user,roleName}=useAuth();
+  const [visibilityBusy,setVisibilityBusy]=useState(false);
+  const [visibilityError,setVisibilityError]=useState<string|null>(null);
   const { id } = useParams<{ id: string }>();
   const [tournament, setTournament] = useState<TournamentDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -147,7 +153,7 @@ export default function TournamentDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    supabase.from("tournaments").select("id, name, sport, status, slug, description, logo_url,rental_starts_at,rental_ends_at,subscription_id").eq("id", id).single().then(({ data, error: fetchError }) => {
+    supabase.from("tournaments").select("id, name, sport, status, slug, description, logo_url,rental_starts_at,rental_ends_at,subscription_id,is_public,organizer_id").eq("id", id).single().then(({ data, error: fetchError }) => {
       if (fetchError) setError(fetchError.message);
       else setTournament(data);
       setIsLoading(false);
@@ -156,6 +162,18 @@ export default function TournamentDetailPage() {
 
   if (isLoading) return <PageLoader label="Loading tournament..." />;
   if (error || !tournament) return <div className="p-6"><ErrorState message={error ?? "Tournament not found"} /></div>;
+
+  const eligible=canChangeWebsiteVisibility(tournament);
+  const canControl=eligible && roleName==="organizer" && user?.id===tournament.organizer_id;
+  const toggleVisibility=async()=>{
+    if(!canControl||visibilityBusy)return;
+    const next=!tournament.is_public;
+    if(!next&&!window.confirm("Make this website private? Your rental will continue."))return;
+    setVisibilityBusy(true);setVisibilityError(null);
+    try {await setWebsiteVisibility(tournament.id,next);setTournament(t=>t?{...t,is_public:next}:t);}
+    catch(err){setVisibilityError(getErrorMessage(err));}
+    finally {setVisibilityBusy(false);}
+  };
 
   return (
     <div className="space-y-6 p-6">
@@ -173,29 +191,21 @@ export default function TournamentDetailPage() {
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4"><div><p className="font-semibold text-[var(--color-heading)]">Tournament rental</p><p className="text-xs text-[var(--color-muted)]">{tournament.rental_ends_at?new Date(tournament.rental_ends_at)<=new Date()?"Expired · public archive is read-only":`Access until ${new Date(tournament.rental_ends_at).toLocaleString("en-IN")}`:tournament.status==="active"?"Existing active tournament":"Draft preparation · verified rental required to go live"}</p></div><Link to={`/dashboard/subscription/enquire?tournament=${tournament.id}`} className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-on-primary)]">{tournament.subscription_id?"Renew rental":"Request rental"}</Link></section>
       {tournament.description && <p className="max-w-2xl text-sm text-[var(--color-text)]">{tournament.description}</p>}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3 py-2.5">
-        <span className="text-xs font-medium text-[var(--color-muted)]">Public Website</span>
-        <a href={getTournamentUrl(tournament.slug)} target="_blank" rel="noreferrer" className="truncate text-sm text-[var(--color-primary-ink)] hover:underline">
-          {getTournamentUrl(tournament.slug)}
-        </a>
-        <div className="ml-auto flex items-center gap-2">
-          <a href={getTournamentUrl(tournament.slug)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:bg-[var(--color-surface)]">
-            <ExternalLink size={13} /> Open Public Website
-          </a>
-          <button
-            disabled={!tournament.subscription_id||!["active","expiring"].includes(tournament.status)||!tournament.rental_ends_at||new Date(tournament.rental_ends_at)<=new Date()}
-            title="Sharing requires an active rental"
-            onClick={() => {
-              navigator.clipboard.writeText(getTournamentUrl(tournament.slug));
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:bg-[var(--color-surface)]"
-          >
-            <Copy size={13} /> {copied ? "Copied!" : "Copy Link"}
-          </button>
+      <section className="space-y-4 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-[var(--color-surface-secondary)] p-3 text-[var(--color-primary-ink)]">{tournament.is_public?<Globe size={22}/>:<Lock size={22}/>}</div>
+            <div><h2 className="font-heading font-semibold text-[var(--color-heading)]">Website visibility</h2><p className="text-xs text-[var(--color-muted)]">{tournament.is_public?"Published website":"Private · organizer access only"}</p></div>
+          </div>
+          {canControl&&<button disabled={visibilityBusy} onClick={toggleVisibility} className="rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50">{visibilityBusy?"Saving…":tournament.is_public?"Make private":"Publish website"}</button>}
         </div>
-      </div>
+        {!eligible&&<p className="text-sm text-[var(--color-muted)]">An active rental is required to change visibility and share your website. Published expired websites remain read-only archives.</p>}
+        {visibilityError&&<p role="alert" className="text-sm text-[var(--color-danger)]">{visibilityError}</p>}
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] pt-3">
+          {tournament.is_public&&(eligible||tournament.status==="archived")?<a href={getTournamentUrl(tournament.slug)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"><ExternalLink size={14}/> Open public website</a>:<Link to={`/dashboard/website?tournament=${tournament.id}`} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold">Website Studio</Link>}
+          {eligible&&tournament.is_public&&<button onClick={async()=>{try{await navigator.clipboard.writeText(getTournamentUrl(tournament.slug));setCopied(true);setTimeout(()=>setCopied(false),2000);}catch{setVisibilityError("Unable to copy link");}}} className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"><Copy size={14}/> {copied?"Copied!":"Copy link"}</button>}
+        </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {QUICK_LINKS.map((link) => (
