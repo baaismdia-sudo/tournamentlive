@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { MapPin, Cloud, Users as UsersIcon, ArrowLeft, Trophy, Share2, CalendarDays } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { useRealtimeMatch } from "../../features/live/hooks/useRealtimeMatch";
+import { aggregateCricketDeliveries } from "../../features/live/cricket/tournamentStats";
+import { useRealtimeMatch, type MatchEventRow } from "../../features/live/hooks/useRealtimeMatch";
 import { Scoreboard } from "../../features/live/components/Scoreboard";
 import { CricketUmpireView } from "../../features/live/components/CricketUmpireView";
 import { Timeline } from "../../features/live/components/Timeline";
@@ -157,7 +158,7 @@ export default function LiveMatchPage() {
         )}
         {tab === "timeline" && <Timeline events={events} sport={sport} />}
         {tab === "commentary" && <CommentaryFeed items={commentary} />}
-        {tab === "stats" && <StatsPanel sport={sport} matchId={match.id} statLabels={config.statLabels} />}
+        {tab === "stats" && <StatsPanel sport={sport} matchId={match.id} statLabels={config.statLabels} events={events} />}
         {tab === "lineups" && <LineupsPanel lineups={lineups} homeTeamId={match.home_team_id} awayTeamId={match.away_team_id} />}
       </section>
     </div>
@@ -198,11 +199,12 @@ function LineupsPanel({ lineups, homeTeamId, awayTeamId }: { lineups: LineupRow[
   );
 }
 
-function StatsPanel({ matchId, statLabels }: { sport: string; matchId: string; statLabels: Record<string, string> }) {
+function StatsPanel({ matchId, statLabels, sport, events }: { sport: string; matchId: string; statLabels: Record<string, string>; events: MatchEventRow[] }) {
   const [rows, setRows] = useState<{ stat_key: string; total: number }[]>([]);
 
   useEffect(() => {
     let active = true; setRows([]);
+    if (sport.toLowerCase() === "cricket") return;
     const load = () => supabase
       .from("player_statistics")
       .select("stat_key, stat_value, match_events!source_event_id(undone)")
@@ -218,18 +220,26 @@ function StatsPanel({ matchId, statLabels }: { sport: string; matchId: string; s
       });
     const stop = foregroundPolling(load, 15000);
     return () => { active = false; stop(); };
-  }, [matchId]);
-
-  if (rows.length === 0) {
+  }, [matchId, sport]);
+  const cricket = sport.toLowerCase() === "cricket";
+  const totals = new Map<string, number>();
+  if (cricket) {
+    for (const row of aggregateCricketDeliveries(events.filter(e => e.event_type === "cricket_delivery" && !e.undone))) {
+      totals.set(row.key, (totals.get(row.key) ?? 0) + row.value);
+    }
+  }
+  const shownRows = cricket ? [...totals].map(([stat_key, total]) => ({stat_key,total})) : rows;
+  const cricketLabels:Record<string,string> = {runs:"Batting runs",fours:"Fours",sixes:"Sixes",balls_faced:"Balls faced",balls_bowled:"Legal balls bowled",runs_conceded:"Runs conceded",wickets_taken:"Bowler wickets",catches:"Catches",run_outs:"Run outs",stumpings:"Stumpings"};
+  if (shownRows.length === 0) {
     return <p className="py-8 text-center text-sm text-[var(--color-muted)]">Statistics will appear as the match progresses.</p>;
   }
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {rows.map((r) => (
+      {shownRows.map((r) => (
         <div key={r.stat_key} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-center">
           <p className="text-lg font-semibold text-[var(--color-heading)]">{r.total}</p>
-          <p className="text-xs text-[var(--color-muted)]">{statLabels[r.stat_key] ?? r.stat_key}</p>
+          <p className="text-xs text-[var(--color-muted)]">{(cricket ? cricketLabels[r.stat_key] : statLabels[r.stat_key]) ?? r.stat_key}</p>
         </div>
       ))}
     </div>
