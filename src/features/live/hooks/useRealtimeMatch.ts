@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
 import { supabase } from "../../../lib/supabaseClient";
 
 export interface MatchRow {
@@ -66,7 +67,8 @@ export interface CommentaryRow {
  * the match row, its live_scores row, the event timeline, and commentary.
  * Uses Supabase Realtime postgres_changes (already enabled on these four
  * tables in migration 0015/0027) so every connected client — scorekeeper,
- * commentator, or public viewer — gets the same updates with no polling.
+ * commentator, or public viewer — gets realtime updates. Foreground polling
+ * also recovers changes missed by the subscription.
  * Reconnection is handled by supabase-js itself (the channel resubscribes
  * automatically on network recovery); this hook additionally re-fetches a
  * fresh snapshot on reconnect in case any change was missed while offline.
@@ -79,28 +81,45 @@ export function useRealtimeMatch(matchId: string | undefined) {
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const requestVersion = useRef(0);
+  const inFlight = useRef<{id:string;version:number;pending:boolean;promise:Promise<void>} | null>(null);
   const activeMatch = useRef(matchId);
   activeMatch.current = matchId;
 
-  const fetchSnapshot = useCallback(async () => {
-    if (!matchId) return;
-    const version = ++requestVersion.current;
-    const [matchRes, scoreRes, eventsRes, commentaryRes] = await Promise.all([
-      supabase.from("matches").select("*").eq("id", matchId).single(),
-      supabase.from("live_scores").select("*").eq("match_id", matchId).maybeSingle(),
-      supabase.from("match_events").select("*").eq("match_id", matchId).order("created_at", { ascending: true }),
-      supabase.from("commentary").select("*").eq("match_id", matchId).order("created_at", { ascending: false }),
-    ]);
-    if (activeMatch.current !== matchId || version !== requestVersion.current) return;
-    if (matchRes.data) setMatch(matchRes.data as MatchRow);
-    if (!scoreRes.error) setLiveScore(scoreRes.data as LiveScoreRow | null);
-    if (!eventsRes.error) setEvents((eventsRes.data ?? []) as MatchEventRow[]);
-    if (!commentaryRes.error) setCommentary((commentaryRes.data ?? []) as CommentaryRow[]);
-    setIsLoading(false);
+  const fetchSnapshot = useCallback(() => {
+    if (!matchId) return Promise.resolve();
+    const version = requestVersion.current;
+    const current = inFlight.current;
+    if (current?.id === matchId && current.version === version) {
+      current.pending = true;
+      return current.promise;
+    }
+    const entry = { id: matchId, version, pending: false, promise: Promise.resolve() };
+    const run = async () => {
+      do {
+        entry.pending = false;
+        const [matchRes, scoreRes, eventsRes, commentaryRes] = await Promise.all([
+          supabase.from("matches").select("*").eq("id", matchId).maybeSingle(),
+          supabase.from("live_scores").select("*").eq("match_id", matchId).maybeSingle(),
+          supabase.from("match_events").select("*").eq("match_id", matchId).order("created_at", { ascending: true }),
+          supabase.from("commentary").select("*").eq("match_id", matchId).order("created_at", { ascending: false }),
+        ]);
+        if (activeMatch.current !== matchId || version !== requestVersion.current) return;
+        if(!matchRes.error&&!matchRes.data){setMatch(null);setLiveScore(null);setEvents([]);setCommentary([]);setIsLoading(false);return;}
+        if (matchRes.data) setMatch(matchRes.data as MatchRow);
+        if (!scoreRes.error) setLiveScore(scoreRes.data as LiveScoreRow | null);
+        if (!eventsRes.error) setEvents((eventsRes.data ?? []) as MatchEventRow[]);
+        if (!commentaryRes.error) setCommentary((commentaryRes.data ?? []) as CommentaryRow[]);
+        setIsLoading(false);
+      } while (entry.pending && activeMatch.current === matchId && version === requestVersion.current);
+    };
+    entry.promise = run().finally(() => { if (inFlight.current === entry) inFlight.current = null; });
+    inFlight.current = entry;
+    return entry.promise;
   }, [matchId]);
 
   useEffect(() => {
     if (!matchId) return;
+    ++requestVersion.current;
     setMatch(null);
     setLiveScore(null);
     setEvents([]);
@@ -113,7 +132,6 @@ export function useRealtimeMatch(matchId: string | undefined) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (!active) return;
-      ++requestVersion.current;
       clearTimeout(timer);
       timer = setTimeout(() => { if (active) void fetchSnapshot(); }, 40);
     };
@@ -132,9 +150,10 @@ export function useRealtimeMatch(matchId: string | undefined) {
     const handleOnline = () => refresh();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    const stopPolling=foregroundPolling(fetchSnapshot,30000,false);
 
     return () => {
-      active = false;
+      active = false;stopPolling();
       ++requestVersion.current;
       clearTimeout(timer);
       void supabase.removeChannel(channel);
@@ -143,5 +162,6 @@ export function useRealtimeMatch(matchId: string | undefined) {
     };
   }, [matchId, fetchSnapshot]);
 
-  return { match, liveScore, events, commentary, isLoading, isConnected, refetch: fetchSnapshot };
+  const stale = !!match && match.id !== matchId;
+  return { match: stale ? null : match, liveScore: stale ? null : liveScore, events: stale ? [] : events, commentary: stale ? [] : commentary, isLoading: isLoading || stale, isConnected, refetch: fetchSnapshot };
 }

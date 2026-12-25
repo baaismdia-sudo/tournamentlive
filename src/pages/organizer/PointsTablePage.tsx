@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import {ErrorState} from "../../components/ui/ErrorState";
 import { RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { TournamentSelector } from "../../features/organizer/components/TournamentSelector";
@@ -27,12 +28,13 @@ export default function PointsTablePage() {
   const [rows, setRows] = useState<StandingRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRecalculating, setIsRecalculating] = useState(false);
+  const [error,setError]=useState<string|null>(null);
 
   const load = async () => {
-    if (!selectedId) return;
+    if (!selectedId) {setRows([]);setIsLoading(false);return;}
     setIsLoading(true);
-    const { data } = await supabase.from("standings").select("*, teams(name)").eq("tournament_id", selectedId).order("rank", { ascending: true, nullsFirst: false });
-    setRows((data ?? []) as unknown as StandingRow[]);
+    const { data,error } = await supabase.from("standings").select("*, teams(name)").eq("tournament_id", selectedId).order("rank", { ascending: true, nullsFirst: false });
+    if(error)setError(error.message);else {setRows((data ?? []) as unknown as StandingRow[]);setError(null);}
     setIsLoading(false);
   };
 
@@ -41,9 +43,7 @@ export default function PointsTablePage() {
 
   const recalculate = async () => {
     setIsRecalculating(true);
-    await supabase.rpc("recalculate_standings", { p_tournament_id: selectedId });
-    await load();
-    setIsRecalculating(false);
+    try {const {error}=await supabase.rpc("recalculate_standings", { p_tournament_id: selectedId });if(error)throw error;await load();}catch(e){setError((e as Error)?.message??"Unable to recalculate standings.");}finally{setIsRecalculating(false);}
   };
 
   if (tournamentsLoading) return null;
@@ -71,6 +71,7 @@ export default function PointsTablePage() {
         </div>
       </div>
 
+      {error&&<ErrorState message={error} onRetry={load}/>}
       {isLoading ? (
         <PageLoader label="Loading standings..." />
       ) : rows.length === 0 ? (

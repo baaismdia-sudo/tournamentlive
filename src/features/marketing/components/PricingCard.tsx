@@ -13,10 +13,11 @@ export interface PricingPlan {
 }
 
 function formatPrice(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
+  try { return new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100); } catch { return `${currency} ${(cents/100).toFixed(2)}`; }
 }
 
 export function PricingCard({ plan, index = 0 }: { plan: PricingPlan; index?: number }) {
+  const featureLabel=(value:string)=>/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(value) ? value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase()) : value;
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -45,10 +46,10 @@ export function PricingCard({ plan, index = 0 }: { plan: PricingPlan; index?: nu
       </p>
       <p className="text-sm text-[var(--color-text-muted)]">per {plan.duration}</p>
       <ul className="mt-5 flex-1 space-y-2.5 text-sm">
-        {plan.features.map((f) => (
+        {[...new Set(plan.features)].map((f) => (
           <li key={f} className="flex items-start gap-2 text-[var(--color-text-muted)]">
             <span className="mt-0.5 text-[var(--color-success)]">✓</span>
-            {f}
+            {featureLabel(f)}
           </li>
         ))}
       </ul>

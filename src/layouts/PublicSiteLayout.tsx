@@ -1,3 +1,5 @@
+import {foregroundPolling} from "../lib/observability/foregroundPolling";
+import {ErrorState} from "../components/ui/ErrorState";
 import { useState, useEffect, useRef } from "react";
 import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
 import { Menu, X, Sun, Moon, Search, Trophy, Radio, Archive as ArchiveIcon } from "lucide-react";
@@ -13,7 +15,7 @@ import { supabase } from "../lib/supabaseClient";
 type NavigationLink = { label: string; to: string; external?: boolean };
 
 export default function PublicSiteLayout() {
-  const { tournament, theme, siteSettings, seo, isLoading, notFound } = useTournamentSite();
+  const { tournament, theme, siteSettings, seo, isLoading, notFound, error, retry } = useTournamentSite();
   const { mode, toggleMode, cssVars } = usePublicSiteTheme(theme);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [contactPhone, setContactPhone] = useState<string | null>(null);
@@ -27,12 +29,14 @@ export default function PublicSiteLayout() {
     let active = true;
     const slug = tournament.slug;
     async function loadLinks() {
-      const { data: menu } = await supabase.from("navigation_menus").select("id").eq("tournament_id", tournamentId).order("created_at").limit(1).maybeSingle();
+      const { data: menu,error:menuError } = await supabase.from("navigation_menus").select("id").eq("tournament_id", tournamentId).order("created_at").limit(1).maybeSingle();
+      if(menuError)return;
       if (!menu) { if (active) setCustomLinks({ tournamentId: tournamentId!, links: [] }); return; }
       const [items, pages] = await Promise.all([
         supabase.from("navigation_items").select("label,link_type,url,custom_page_id").eq("menu_id", menu.id).order("sort_order"),
         supabase.from("custom_pages").select("id,slug").eq("tournament_id", tournamentId).eq("is_published", true),
       ]);
+      if(items.error||pages.error)return;
       const links: NavigationLink[] = [];
       for (const item of items.data ?? []) {
         if (item.link_type === "custom_page") {
@@ -44,9 +48,8 @@ export default function PublicSiteLayout() {
       }
       if (active) setCustomLinks({ tournamentId: tournamentId!, links });
     }
-    void loadLinks();
-    const timer = window.setInterval(loadLinks, 30000);
-    return () => { active = false; window.clearInterval(timer); };
+    const stop=foregroundPolling(loadLinks,30000);
+    return () => { active = false; stop(); };
   }, [tournamentId, tournament?.slug]);
 
   useEffect(() => {
@@ -69,9 +72,10 @@ export default function PublicSiteLayout() {
   }, [tournamentId, location.pathname, isLoading, siteSettings?.maintenance_mode]);
 
   useEffect(() => {
-    if (!tournament) return;
-    supabase.from("tournament_settings").select("contact_phone").eq("tournament_id", tournament.id).single().then(({ data }) => setContactPhone(data?.contact_phone ?? null));
-  }, [tournament]);
+    setContactPhone(null);if (!tournamentId) return;let active=true;
+    const load=()=>supabase.from("tournament_settings").select("contact_phone").eq("tournament_id", tournamentId).maybeSingle().then(({data,error})=>{if(active&&!error)setContactPhone(data?.contact_phone??null);});
+    const stop=foregroundPolling(load,30000);return()=>{active=false;stop();};
+  }, [tournamentId]);
 
   const studio=getStudio(theme);
   const favicon=safeImageUrl(studio.favicon_url)||safeImageUrl(siteSettings?.favicon_url);
@@ -81,6 +85,7 @@ export default function PublicSiteLayout() {
     return ()=>{link.remove();};
   },[favicon]);
   if (isLoading) return <PageLoader label="Loading tournament site..." />;
+  if(error) return <div className="mx-auto max-w-md p-6"><ErrorState title="Tournament connection unavailable" message={error} onRetry={retry}/></div>;
   if (notFound || !tournament) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
@@ -167,7 +172,7 @@ export default function PublicSiteLayout() {
 
       <main className="sp-shell sp-content mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {archived&&<div className="sp-archive-notice" role="status"><ArchiveIcon/><div><strong>Archived tournament</strong><span>Scores and results are preserved as a read-only record. Live updates have ended.</span></div></div>}
-        <Outlet context={{ tournament, theme, siteSettings, seo }} />
+        <Outlet key={tournament.id} context={{ tournament, theme, siteSettings, seo }} />
       </main>
 
       <footer className="sp-footer border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">

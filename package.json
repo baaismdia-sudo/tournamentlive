@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint .",
+    "lint": "tsc --noEmit && eslint .",
     "format": "prettier --write .",
     "seed:demo": "tsx supabase/seed/seed_demo_users.ts",
     "check:redaction": "vite-node scripts/check-redaction.ts"

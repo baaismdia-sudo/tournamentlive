@@ -1,3 +1,4 @@
+import {cricketResult} from "../cricket/cricketState";
 import { useMemo, useState } from "react";
 import { Undo2, Zap, ChevronDown, X, HelpCircle } from "lucide-react";
 import { supabase } from "../../../lib/supabaseClient";
@@ -210,11 +211,7 @@ export function CricketScorerPanel({
   }
 
   if (state.innings_complete && state.innings === 2) {
-    const result = state.target != null
-      ? state.runs >= state.target
-        ? `${battingTeam?.name} won`
-        : state.runs === state.target - 1 ? "Match tied" : `${bowlingTeam?.name} won by ${state.target - state.runs - 1} runs`
-      : "Match complete";
+    const result = cricketResult(state,battingTeam?.name,bowlingTeam?.name);
     const isCompleted = match.status === "completed";
     return (
       <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center">

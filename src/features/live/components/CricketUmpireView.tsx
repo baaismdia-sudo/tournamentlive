@@ -1,3 +1,4 @@
+import {cricketResult} from "../cricket/cricketState";
 import { useEffect, useState } from "react";
 import { Radio, HelpCircle } from "lucide-react";
 import type { LiveScoreRow } from "../hooks/useRealtimeMatch";
@@ -68,9 +69,7 @@ export function CricketUmpireView({
   const ballsRemaining = state.total_overs ? state.total_overs * 6 - (state.over * 6 + state.ball) : null;
 
   if (state.innings_complete && state.innings === 2) {
-    const result = state.target != null
-      ? state.runs >= state.target ? `${battingTeam?.name} won` : `${bowlingTeam?.name} won by ${state.target - state.runs - 1} runs`
-      : "Match complete";
+    const result = cricketResult(state,battingTeam?.name,bowlingTeam?.name);
     return (
       <div className="rounded-card border border-[var(--color-border)] bg-gradient-to-b from-[var(--color-surface)] to-[var(--color-surface-secondary)] p-6 text-center">
         <p className="font-heading text-xl font-bold text-[var(--color-heading)]">{result}</p>
@@ -83,7 +82,7 @@ export function CricketUmpireView({
     <div className="overflow-hidden rounded-card border border-[var(--color-border)] bg-gradient-to-b from-[var(--color-surface)] to-[var(--color-surface-secondary)]">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-danger)]">
-          <Radio size={12} className={archived?"":"animate-pulse"} /> {archived?"RECORDED SCORE":"LIVE"}
+          <Radio size={12} className={archived||liveScore?.is_live===false?"":"animate-pulse"} /> {archived||liveScore?.is_live===false?"RECORDED SCORE":"LIVE"}
         </span>
         <span className="text-[11px] text-[var(--color-muted)]">Updated {timeAgo(liveScore?.updated_at)}</span>
       </div>

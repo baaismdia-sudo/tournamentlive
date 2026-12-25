@@ -25,7 +25,7 @@ const SITE_NAME = "Scorio";
 
 export function Seo({ title, description, path, imageUrl, type = "website", noindex = false }: SeoProps) {
   const baseUrl = getBaseUrl();
-  const fullTitle = `${title} · ${SITE_NAME}`;
+  const fullTitle = title.endsWith(` · ${SITE_NAME}`) ? title : `${title} · ${SITE_NAME}`;
   const canonicalUrl = `${baseUrl}${path}`;
   const ogImage = imageUrl ?? `${baseUrl}/og-default.png`;
 
@@ -66,11 +66,7 @@ export function OrganizationSchema() {
       lowPrice: "499",
       highPrice: "14999",
     },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      reviewCount: "120",
-    },
+
   };
   return <script type="application/ld+json">{JSON.stringify(schema)}</script>;
 }

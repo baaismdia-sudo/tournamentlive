@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 
@@ -8,11 +9,8 @@ export function usePlatformContact(){
   useEffect(()=>{
     let active=true;
     const load=()=>supabase.from("system_settings").select("key,value").in("key",["contact_email","contact_phone","whatsapp_number","social_links"]).then(({data,error})=>{if(active&&!error&&data)setContact(contactDetails(data));});
-    void load();
-    const refresh=()=>{void load();};
-    window.addEventListener("focus",refresh);
-    const timer=window.setInterval(refresh,30000);
-    return()=>{active=false;window.removeEventListener("focus",refresh);window.clearInterval(timer);};
+    const stop=foregroundPolling(load,30000);
+    return()=>{active=false;stop();};
   },[]);
   return contact;
 }

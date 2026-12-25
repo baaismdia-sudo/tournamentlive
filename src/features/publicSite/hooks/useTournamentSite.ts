@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import type { DesignOptions } from "../design";
@@ -80,79 +81,53 @@ export function useTournamentSite() {
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
+  const [loadedSlug,setLoadedSlug]=useState<string|undefined>();
+  const [error,setError]=useState<string|null>(null);
+  const [revision,setRevision]=useState(0);
   useEffect(() => {
     if (!slug) return;
-    let mounted = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    // Reset immediately so a previous tournament's branding can never be
-    // shown, even momentarily, while the new tournament's data loads.
-    setTournament(null);
-    setTheme(null);
-    setSiteSettings(null);
-    setSeo(null);
-    setNotFound(false);
-    setIsLoading(true);
-
-    supabase
-      .from("tournaments")
-      .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at, rental_ends_at")
-      .eq("slug", slug)
-      .maybeSingle()
-      .then(async ({ data: tournamentData }) => {
-        if (!mounted) return;
-        if (!tournamentData) {
-          setNotFound(true);
-          setIsLoading(false);
-          return;
+    let mounted=true, subscribedId:string|null=null;
+    let channel:ReturnType<typeof supabase.channel>|null=null;
+    let loaded=false;
+    setLoadedSlug(slug);setTournament(null);setTheme(null);setSiteSettings(null);setSeo(null);
+    setNotFound(false);setIsLoading(true);setError(null);
+    const clearChannel=()=>{if(channel)void supabase.removeChannel(channel);channel=null;subscribedId=null;};
+    const load=async()=>{
+      try{
+        const {data:t,error:lookupError}=await supabase.from("tournaments")
+          .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at, rental_ends_at").eq("slug",slug).maybeSingle();
+        if(!mounted)return;
+        if(lookupError)throw lookupError;
+        if(!t){
+          clearChannel();setTournament(null);setTheme(null);setSiteSettings(null);setSeo(null);setNotFound(true);setError(null);setIsLoading(false);loaded=false;return;
         }
-        setTournament(tournamentData);
-
-        const [themeRes, siteRes, seoRes] = await Promise.all([
-          supabase.from("website_themes").select("*").eq("tournament_id", tournamentData.id).maybeSingle(),
-          supabase.from("site_settings").select("*").eq("tournament_id", tournamentData.id).maybeSingle(),
-          supabase.from("seo_settings").select("*").eq("tournament_id", tournamentData.id).maybeSingle(),
+        const [themeRes,siteRes,seoRes]=await Promise.all([
+          supabase.from("website_themes").select("*").eq("tournament_id",t.id).maybeSingle(),
+          supabase.from("site_settings").select("*").eq("tournament_id",t.id).maybeSingle(),
+          supabase.from("seo_settings").select("*").eq("tournament_id",t.id).maybeSingle(),
         ]);
-        if (!mounted) return;
-        setTheme(themeRes.data);
-        setSiteSettings(siteRes.data as unknown as SiteSettingsRow | null);
-        setSeo(seoRes.data);
-        setIsLoading(false);
-
-        // Live-update branding for anyone with this tournament's site
-        // already open, filtered strictly to this tournament_id so no other
-        // tournament's changes can ever affect this page.
-        channel = supabase
-          .channel(`public-site:${tournamentData.id}`)
-          .on("postgres_changes", { event: "*", schema: "public", table: "website_themes", filter: `tournament_id=eq.${tournamentData.id}` }, (payload) => {
-            if (payload.eventType !== "DELETE") setTheme(payload.new as SiteTheme);
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "site_settings", filter: `tournament_id=eq.${tournamentData.id}` }, (payload) => {
-            if (payload.eventType !== "DELETE") setSiteSettings(payload.new as SiteSettingsRow);
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "seo_settings", filter: `tournament_id=eq.${tournamentData.id}` }, (payload) => {
-            if (payload.eventType !== "DELETE") setSeo(payload.new as SeoSettingsRow);
-          })
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tournaments", filter: `id=eq.${tournamentData.id}` }, (payload) => {
-            setTournament(payload.new as SiteTournament);
-          })
-          .subscribe();
-      });
-
-    const refresh = window.setInterval(async () => {
-      const {data,error}=await supabase.from("tournaments")
-        .select("id, name, slug, sport, season, description, status, logo_url, cover_image_url, starts_at, ends_at, rental_ends_at")
-        .eq("slug",slug).maybeSingle();
-      if (!mounted || error) return;
-      setTournament(data);
-      setNotFound(!data);
-    },30000);
-    return () => {
-      window.clearInterval(refresh);
-      mounted = false;
-      if (channel) supabase.removeChannel(channel);
+        if(!mounted)return;
+        if(themeRes.error||siteRes.error||seoRes.error)throw themeRes.error??siteRes.error??seoRes.error;
+        setTournament(t);setTheme(themeRes.data);setSiteSettings(siteRes.data as SiteSettingsRow|null);setSeo(seoRes.data);
+        setNotFound(false);setError(null);setIsLoading(false);loaded=true;
+        if(subscribedId!==t.id){
+          clearChannel();subscribedId=t.id;
+          channel=supabase.channel(`public-site:${t.id}`)
+            .on("postgres_changes",{event:"*",schema:"public",table:"website_themes",filter:`tournament_id=eq.${t.id}`},p=>{if(mounted)setTheme(p.eventType==="DELETE"?null:p.new as SiteTheme);})
+            .on("postgres_changes",{event:"*",schema:"public",table:"site_settings",filter:`tournament_id=eq.${t.id}`},p=>{if(mounted)setSiteSettings(p.eventType==="DELETE"?null:p.new as SiteSettingsRow);})
+            .on("postgres_changes",{event:"*",schema:"public",table:"seo_settings",filter:`tournament_id=eq.${t.id}`},p=>{if(mounted)setSeo(p.eventType==="DELETE"?null:p.new as SeoSettingsRow);})
+            .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${t.id}`},p=>{if(mounted)setTournament(p.new as SiteTournament);})
+            .subscribe();
+        }
+      }catch{
+        if(mounted&&!loaded){setError("Unable to load the tournament. Check your connection and try again.");setIsLoading(false);}
+      }
     };
-  }, [slug]);
+    // Pause background reads and recover when the network or tab returns.
+    const stop=foregroundPolling(load,30000);
+    return()=>{mounted=false;stop();clearChannel();};
+  },[slug,revision]);
 
-  return { tournament, theme, siteSettings, seo, isLoading, notFound };
+  const current=loadedSlug===slug;
+  return { tournament:current?tournament:null, theme:current?theme:null, siteSettings:current?siteSettings:null, seo:current?seo:null, isLoading:!current||isLoading, notFound:current&&notFound, error:current?error:null, retry:()=>setRevision(n=>n+1) };
 }

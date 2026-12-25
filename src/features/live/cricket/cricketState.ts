@@ -46,3 +46,10 @@ export function runRate(state: Pick<CricketState, "runs" | "over" | "ball">) {
   const legalBalls = state.over * 6 + state.ball;
   return legalBalls > 0 ? (state.runs / (legalBalls / 6)).toFixed(2) : "0.00";
 }
+
+export function cricketResult(state:Pick<CricketState,"target"|"runs">,battingName?:string,bowlingName?:string){
+ if(state.target==null)return "Match complete";
+ if(state.runs>=state.target)return `${battingName??"Batting team"} won`;
+ if(state.runs===state.target-1)return "Match tied";
+ const margin=state.target-state.runs-1;return `${bowlingName??"Bowling team"} won by ${margin} run${margin===1?"":"s"}`;
+}

@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -29,6 +30,7 @@ export default function LiveMatchPage() {
   const [sport, setSport] = useState("football");
   const [tournamentAccess,setTournamentAccess]=useState<{status:string;rental_ends_at:string|null}|null>(null);
   const [now,setNow]=useState(Date.now());
+  const [accessDenied,setAccessDenied]=useState(false);
   const archived=!!tournamentAccess&&isTournamentArchive(tournamentAccess,now);
   const [tournamentName, setTournamentName] = useState("");
   const [tournamentSlug,setTournamentSlug]=useState("");
@@ -41,38 +43,46 @@ export default function LiveMatchPage() {
   const [venueDetail, setVenueDetail] = useState<{ name: string; city: string | null; google_maps_url: string | null } | null>(null);
 
   useEffect(() => {
+    setHomeTeam(null); setAwayTeam(null); setLineups([]); setStream(null); setTeamPlayers([]);
     if (!match) return;
-
-    if (match.home_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.home_team_id).single().then(({ data }) => setHomeTeam(data));
-    if (match.away_team_id) supabase.from("teams").select("id, name, logo_url").eq("id", match.away_team_id).single().then(({ data }) => setAwayTeam(data));
-    supabase.from("match_lineups").select("player_id, is_starting, position, team_id, players(full_name)").eq("match_id", match.id).then(({ data }) => setLineups((data ?? []) as unknown as LineupRow[]));
-    supabase.from("live_streams").select("stream_url, provider, is_active").eq("match_id", match.id).eq("is_active", true).order("created_at", {ascending:false}).limit(1).maybeSingle().then(({ data }) => setStream(data));
+    let active = true;
     const teamIds = [match.home_team_id, match.away_team_id].filter(Boolean) as string[];
-    if (teamIds.length) {
-      supabase.from("players").select("id, full_name").in("team_id", teamIds).then(({ data }) => setTeamPlayers(data ?? []));
-    }
+    const load = async () => {
+      const [teams, lineup, streams, players] = await Promise.all([
+        teamIds.length ? supabase.from("teams").select("id, name, logo_url").in("id", teamIds) : Promise.resolve({data: [], error: null}),
+        supabase.from("match_lineups").select("player_id, is_starting, position, team_id, players(full_name)").eq("match_id", match.id),
+        supabase.from("live_streams").select("stream_url, provider, is_active").eq("match_id", match.id).eq("is_active", true).order("created_at", {ascending:false}).limit(1).maybeSingle(),
+        teamIds.length ? supabase.from("players").select("id, full_name").in("team_id", teamIds) : Promise.resolve({data: [], error: null}),
+      ]);
+      if (!active) return;
+      if (!teams.error) {
+        setHomeTeam(teams.data?.find(t => t.id === match.home_team_id) ?? null);
+        setAwayTeam(teams.data?.find(t => t.id === match.away_team_id) ?? null);
+      }
+      if (!lineup.error) setLineups((lineup.data ?? []) as unknown as LineupRow[]);
+      if (!streams.error) setStream(streams.data);
+      if (!players.error) setTeamPlayers(players.data ?? []);
+    };
+    const stop = foregroundPolling(load, 30000);
+    return () => { active = false; stop(); };
   }, [match?.id, match?.home_team_id, match?.away_team_id, match?.tournament_id]);
 
   useEffect(()=>{
-    if(!match?.tournament_id)return;let active=true;
-    const load=()=>supabase.from("tournaments").select("sport,name,slug,status,rental_ends_at,logo_url").eq("id",match.tournament_id).single().then(({data})=>{if(active&&data){setSport(data.sport);setTournamentName(data.name);setTournamentSlug(data.slug);setTournamentLogo(data.logo_url);setTournamentAccess(data);setNow(Date.now());}});
-    void load();const timer=window.setInterval(load,15000);const channel=supabase.channel(`live-rental:${match.tournament_id}`).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${match.tournament_id}`},()=>void load()).subscribe();
-    return()=>{active=false;window.clearInterval(timer);void supabase.removeChannel(channel);};
+    setAccessDenied(false);if(!match?.tournament_id)return;let active=true;
+    const load=()=>supabase.from("tournaments").select("sport,name,slug,status,rental_ends_at,logo_url").eq("id",match.tournament_id).maybeSingle().then(({data,error})=>{if(!active||error)return;if(!data){setAccessDenied(true);return;}setAccessDenied(false);if(data){setSport(data.sport);setTournamentName(data.name);setTournamentSlug(data.slug);setTournamentLogo(data.logo_url);setTournamentAccess(data);setNow(Date.now());}});
+    const stop=foregroundPolling(load,15000);const channel=supabase.channel(`live-rental:${match.tournament_id}`).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tournaments",filter:`id=eq.${match.tournament_id}`},()=>void load()).subscribe();
+    return()=>{active=false;stop();void supabase.removeChannel(channel);};
   },[match?.tournament_id]);
 
-  useEffect(() => {
-    const venueId = (match as unknown as { venue_id?: string })?.venue_id;
-    if (venueId) {
-      supabase.from("venues").select("name, city, google_maps_url").eq("id", venueId).single().then(({ data }) => setVenueDetail(data));
-    }
-  }, [match]);
+  const venueId=(match as unknown as {venue_id?:string}|null)?.venue_id;
+  useEffect(()=>{let active=true;setVenueDetail(null);if(venueId)supabase.from("venues").select("name, city, google_maps_url").eq("id",venueId).maybeSingle().then(({data,error})=>{if(active&&!error)setVenueDetail(data);});return()=>{active=false;};},[venueId]);
 
   if (isLoading) return <PageLoader label="Loading match..." />;
-  if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
+  if (!match || accessDenied) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
   const config = getSportConfig(sport);
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-  const shareText = `${homeTeam?.name ?? "Home"} vs ${awayTeam?.name ?? "Away"} — ${archived?"archived score":"live"} on Scorio`;
+  const shareText = `${homeTeam?.name ?? "Home"} vs ${awayTeam?.name ?? "Away"} — ${archived?"archived score":match.status==="completed"?"match result":match.status==="live"?"live":"match details"} on Scorio`;
 
   const TABS: { key: Tab; label: string }[] = [
     { key: "summary", label: "Summary" },
@@ -84,7 +94,7 @@ export default function LiveMatchPage() {
 
   return (
     <div className="mx-auto min-h-screen max-w-4xl space-y-5 px-4 py-5 sm:space-y-7 sm:px-6 sm:py-8">
-      <Seo title={shareText} description={`Live score for ${shareText} in ${tournamentName}`} path={`/live/${match.id}`} />
+      <Seo title={shareText} description={`${shareText} in ${tournamentName}`} path={`/live/${match.id}`} />
 
       <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{tournamentSlug&&<Link to={`/tournament/${tournamentSlug}`} aria-label="Back to tournament" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]"><ArrowLeft size={18}/></Link>}<div className="min-w-0"><p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--color-muted)]"><Trophy size={13}/> {tournamentName||"Tournament"}</p><h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-heading)] sm:text-2xl">{match.round||"Match centre"}</h1></div></div><span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold capitalize text-[var(--color-muted)]">{sport}</span></header>
 
@@ -192,11 +202,13 @@ function StatsPanel({ matchId, statLabels }: { sport: string; matchId: string; s
   const [rows, setRows] = useState<{ stat_key: string; total: number }[]>([]);
 
   useEffect(() => {
-    supabase
+    let active = true; setRows([]);
+    const load = () => supabase
       .from("player_statistics")
       .select("stat_key, stat_value, match_events!source_event_id(undone)")
       .eq("match_id", matchId)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (!active || error) return;
         const totals: Record<string, number> = {};
         ((data ?? []) as unknown as { stat_key: string; stat_value: number; match_events: { undone: boolean } | null }[]).forEach((r) => {
           if (r.match_events?.undone) return;
@@ -204,6 +216,8 @@ function StatsPanel({ matchId, statLabels }: { sport: string; matchId: string; s
         });
         setRows(Object.entries(totals).map(([stat_key, total]) => ({ stat_key, total })));
       });
+    const stop = foregroundPolling(load, 15000);
+    return () => { active = false; stop(); };
   }, [matchId]);
 
   if (rows.length === 0) {
