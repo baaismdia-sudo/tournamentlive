@@ -1,8 +1,9 @@
+import { useChatUnread } from "../features/chat/useChatUnread";
 import {supabase} from "../lib/supabaseClient";
 import { useState,useEffect } from "react";
 import { BrandLogo } from "../components/brand/BrandLogo";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Bell, Sun, Moon, Menu, X, ChevronRight, Plus } from "lucide-react";
+import { Bell, Sun, Moon, Menu, X, ChevronRight, Plus, MessageCircle } from "lucide-react";
 import { ORGANIZER_SIDEBAR_GROUPS } from "../features/organizer/data/sidebar";
 import { GlobalSearch } from "../features/organizer/components/GlobalSearch";
 import { useAuth } from "../contexts/AuthContext";
@@ -10,7 +11,8 @@ import { useTheme } from "../contexts/ThemeContext";
 
 export default function OrganizerLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { profile } = useAuth();
+  const { profile, roleName } = useAuth();
+  const chatUnread=useChatUnread(false);
   const [unread,setUnread]=useState(0);
   useEffect(()=>{if(!profile?.id)return;let active=true;const refresh=()=>supabase.from("notifications").select("id",{count:"exact",head:true}).eq("profile_id",profile.id).eq("is_read",false).then(({count,error})=>{if(active&&!error)setUnread(count??0);});void refresh();const timer=window.setInterval(refresh,10000);return()=>{active=false;clearInterval(timer);};},[profile?.id]);
   const { theme, toggleTheme } = useTheme();
@@ -67,6 +69,7 @@ export default function OrganizerLayout() {
             <Link to="/dashboard/notifications" aria-label="Notifications" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Bell size={18} />{unread>0&&<span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[var(--color-danger)] px-1 text-center text-[10px] text-white">{unread>99?"99+":unread}</span>}
             </Link>
+            {roleName==="organizer"&&<Link to="/dashboard/messages" aria-label="Messages" title="Messages" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]"><MessageCircle size={18}/>{chatUnread>0&&<span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[var(--color-danger)] px-1 text-center text-[10px] text-white">{chatUnread>99?"99+":chatUnread}</span>}</Link>}
             <Link to="/account/profile" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-secondary)]">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--color-primary)_10%,transparent)] text-sm font-semibold text-[var(--color-primary-ink)]">
                 {profile?.full_name?.charAt(0).toUpperCase() ?? "O"}
@@ -84,6 +87,7 @@ export default function OrganizerLayout() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const {roleName}=useAuth();
   return (
     <>
       <div className="flex items-center border-b border-[var(--color-border)] px-5 py-5">
@@ -94,7 +98,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div key={group.title}>
             <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">{group.title}</p>
             <div className="mt-1.5 space-y-0.5">
-              {group.items.map((item) => (
+              {group.items.filter(item=>item.to!=="/dashboard/messages"||roleName==="organizer").map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}

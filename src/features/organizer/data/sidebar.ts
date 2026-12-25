@@ -3,7 +3,7 @@ import {
   LayoutDashboard, PlusCircle, Trophy, ShieldHalf, User, CalendarDays, Swords, Radio,
   ListChecks, BarChart2, LineChart, Globe, Link2, Image, Handshake, Newspaper, Video,
   Bell, CreditCard, Receipt, TrendingUp, Settings, UserCircle, LifeBuoy, LogOut,
-  MapPin, UserCog, Layers, Paintbrush, FileText, Navigation, FolderOpen, Download,
+  MessageCircle, MapPin, UserCog, Layers, Paintbrush, FileText, Navigation, FolderOpen, Download,
 } from "lucide-react";
 
 export interface SidebarItem {
@@ -67,6 +67,7 @@ export const ORGANIZER_SIDEBAR_GROUPS: SidebarGroup[] = [
       { label: "Settings", to: "/dashboard/settings", icon: Settings },
       { label: "Profile", to: "/account/profile", icon: UserCircle },
       { label: "Change Password", to: "/account/settings#password", icon: Settings },
+      { label: "Messages", to: "/dashboard/messages", icon: MessageCircle },
       { label: "Help", to: "/dashboard/help", icon: LifeBuoy },
       { label: "Logout", to: "/logout", icon: LogOut },
     ],

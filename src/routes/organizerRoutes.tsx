@@ -1,3 +1,4 @@
+import ChatPage from "../features/chat/ChatPage";
 import type { RouteObject } from "react-router-dom";
 import { RequireAuth } from "./guards";
 import OrganizerLayout from "../layouts/OrganizerLayout";
@@ -75,6 +76,7 @@ export const organizerRoutes: RouteObject[] = [
       { path: "live-scores", element: <LiveScoresOverviewPage /> },
       { path: "live-scores/:id", element: <ScorekeeperMatchControlPage organizerWorkspace /> },
       { path: "results", element: <ResultsPage /> },
+      { path: "messages", element: <RequireAuth roles={["organizer"]}><ChatPage /></RequireAuth> },
       { path: "support", element: <SupportPage /> },
       { path: "statistics", element: <OrganizerStatisticsPage /> },
       { path: "streaming", element: <OrganizerStreamingPage /> },

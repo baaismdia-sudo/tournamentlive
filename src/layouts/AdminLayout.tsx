@@ -1,14 +1,16 @@
+import { useChatUnread } from "../features/chat/useChatUnread";
 import { useState } from "react";
 import { BrandLogo } from "../components/brand/BrandLogo";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Search, Bell, Sun, Moon, Menu, X, ChevronRight, Plus } from "lucide-react";
+import { Search, Bell, Sun, Moon, Menu, X, ChevronRight, Plus, MessageCircle } from "lucide-react";
 import { SIDEBAR_GROUPS } from "../features/admin/data/sidebar";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 
 export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { profile } = useAuth();
+  const { profile, roleName } = useAuth();
+  const chatUnread=useChatUnread(true);
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 
@@ -77,6 +79,7 @@ export default function AdminLayout() {
               <Bell size={18} />
               <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--color-danger)]" />
             </button>
+            {roleName==="super_admin"&&<Link to="/admin/messages" aria-label="Messages" title="Messages" className="relative rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]"><MessageCircle size={18}/>{chatUnread>0&&<span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[var(--color-danger)] px-1 text-center text-[10px] text-white">{chatUnread>99?"99+":chatUnread}</span>}</Link>}
             <Link to="/account/profile" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-secondary)]">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--color-primary)_10%,transparent)] text-sm font-semibold text-[var(--color-primary-ink)]">
                 {profile?.full_name?.charAt(0).toUpperCase() ?? "A"}

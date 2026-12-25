@@ -1,3 +1,4 @@
+import ChatPage from "../features/chat/ChatPage";
 import MarketingWebsitePage from "../pages/admin/MarketingWebsitePage";
 import type { RouteObject } from "react-router-dom";
 import { RequireAuth } from "./guards";
@@ -88,6 +89,7 @@ export const adminRoutes: RouteObject[] = [
       { path: "audit-logs", element: <AuditLogsPage /> },
       { path: "activity-logs", element: <ActivityLogsPage /> },
       { path: "contact-messages", element: <ContactMessagesPage /> },
+      { path: "messages", element: <ChatPage admin /> },
       { path: "support-tickets", element: <SupportTicketsPage /> },
       {path:"reports",element:<ReportsPage/>},
       {path:"cms",element:<ContentWorkspace key="cms" kind="custom_pages"/>},
