@@ -10,7 +10,9 @@ import { ExportMenu } from "../../features/shared/components/ExportMenu";
 import { QrCodeButton } from "../../features/shared/components/QrCodeButton";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
 import { EmptyState } from "../../features/admin/components/EmptyState";
-import { Swords } from "lucide-react";
+import { Swords, Gamepad2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useScoringPermission } from "../../features/live/hooks/useScoringPermission";
 import { getErrorMessage } from "../../lib/errors";
 
 interface Match {
@@ -43,6 +45,7 @@ const PAGE_SIZE = 15;
 
 export default function MatchesPage() {
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  const { allowed: canScore } = useScoringPermission(selectedId);
   const [teams, setTeams] = useState<TeamOption[]>([]);
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [officials, setOfficials] = useState<OfficialOption[]>([]);
@@ -171,6 +174,7 @@ export default function MatchesPage() {
     { header: "Venue", render: (m) => m.venue ?? "—" },
     { header: "Scheduled", render: (m) => (m.scheduled_at ? new Date(m.scheduled_at).toLocaleString() : "—") },
     { header: "Status", render: (m) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusColor[m.status]}`}>{m.status.replace("_", " ")}</span> },
+    { header: "Live control", render: (m) => canScore && ["scheduled","warm_up","live","half_time","break","extra_time","penalty_shootout"].includes(m.status) ? <Link to={`/dashboard/live-scores/${m.id}`} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-[var(--color-on-primary)]"><Gamepad2 size={13}/> Control match</Link> : "—" },
     { header: "QR", render: (m) => <QrCodeButton value={getLiveMatchUrl(m.id)} label={`${teamName(m.home_team_id)} vs ${teamName(m.away_team_id)}`} /> },
   ];
 

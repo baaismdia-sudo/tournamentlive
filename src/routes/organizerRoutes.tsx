@@ -30,6 +30,7 @@ import OfficialsPage from "../pages/organizer/OfficialsPage";
 import GroupsPage from "../pages/organizer/GroupsPage";
 import PointsTablePage from "../pages/organizer/PointsTablePage";
 import LiveScoresOverviewPage from "../pages/organizer/LiveScoresOverviewPage";
+import ScorekeeperMatchControlPage from "../pages/scorekeeper/ScorekeeperMatchControlPage";
 import ResultsPage from "../pages/organizer/ResultsPage";
 import SupportPage from "../pages/organizer/SupportPage";
 import { OrganizerAnalyticsPage, OrganizerNotificationsPage, OrganizerStreamingPage, OrganizerStatisticsPage } from "../pages/organizer/OrganizerDataPages";
@@ -72,6 +73,7 @@ export const organizerRoutes: RouteObject[] = [
       { path: "groups", element: <GroupsPage /> },
       { path: "points-table", element: <PointsTablePage /> },
       { path: "live-scores", element: <LiveScoresOverviewPage /> },
+      { path: "live-scores/:id", element: <ScorekeeperMatchControlPage organizerWorkspace /> },
       { path: "results", element: <ResultsPage /> },
       { path: "support", element: <SupportPage /> },
       { path: "statistics", element: <OrganizerStatisticsPage /> },

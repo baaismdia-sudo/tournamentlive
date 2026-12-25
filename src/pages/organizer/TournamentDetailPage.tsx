@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ShieldHalf, User, Swords, Globe, Link2, Handshake, Image, Newspaper, UserPlus, X, Copy, ExternalLink } from "lucide-react";
+import { ShieldHalf, User, Swords, Globe, Link2, Handshake, Image, Newspaper, UserPlus, X, Copy, ExternalLink, Radio } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { getTournamentUrl } from "../../lib/publicUrls";
 import { PageLoader } from "../../components/ui/LoadingSpinner";
@@ -29,6 +29,7 @@ const QUICK_LINKS = [
   { label: "Teams", to: "/dashboard/teams", icon: ShieldHalf },
   { label: "Players", to: "/dashboard/players", icon: User },
   { label: "Matches", to: "/dashboard/matches", icon: Swords },
+  { label: "Live Scores", to: "/dashboard/live-scores", icon: Radio },
   { label: "Website Builder", to: "/dashboard/website", icon: Globe },
   { label: "Custom Domain", to: "/dashboard/domain", icon: Link2 },
   { label: "Sponsors", to: "/dashboard/sponsors", icon: Handshake },
@@ -196,7 +197,7 @@ export default function TournamentDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {QUICK_LINKS.map((link) => (
-          <Link key={link.label} to={link.to} className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center transition-shadow hover:shadow-[var(--shadow-md)]">
+          <Link key={link.label} to={link.to === "/dashboard/live-scores" ? `${link.to}?tournament=${tournament.id}` : link.to} className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center transition-shadow hover:shadow-[var(--shadow-md)]">
             <link.icon size={18} className="mx-auto mb-2 text-[var(--color-primary-ink)]" />
             <p className="text-sm font-medium text-[var(--color-heading)]">{link.label}</p>
           </Link>

@@ -5,6 +5,7 @@ import { ArrowLeft, WifiOff } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useRealtimeMatch } from "../../features/live/hooks/useRealtimeMatch";
 import { useMatchPresence } from "../../features/live/hooks/useMatchPresence";
+import { useScoringPermission } from "../../features/live/hooks/useScoringPermission";
 import { useAuth } from "../../contexts/AuthContext";
 import { Scoreboard } from "../../features/live/components/Scoreboard";
 import { MatchClockControl } from "../../features/live/components/MatchClockControl";
@@ -21,13 +22,16 @@ import { getErrorMessage } from "../../lib/errors";
 interface TeamInfo { id: string; name: string; logo_url: string | null }
 interface PlayerOption { id: string; full_name: string }
 
-export default function ScorekeeperMatchControlPage() {
+export default function ScorekeeperMatchControlPage({ organizerWorkspace = false }: { organizerWorkspace?: boolean }) {
   const { id } = useParams<{ id: string }>();
   const { profile } = useAuth();
   const { match, liveScore, events, isConnected, isLoading, refetch } = useRealtimeMatch(id);
-  const { presentUsers } = useMatchPresence(id, "scorekeeper");
+  const { allowed, pending, error: accessError } = useScoringPermission(match && match.id === id ? match.tournament_id : undefined);
+  const { presentUsers } = useMatchPresence(allowed ? id : undefined, "scorekeeper");
+  const backTo = organizerWorkspace ? "/dashboard/live-scores" + (match && match.id === id ? "?tournament=" + encodeURIComponent(match.tournament_id) : "") : "/scorekeeper";
 
-  const [sport, setSport] = useState("football");
+  const metadataKey = match ? [match.id,match.tournament_id,match.home_team_id,match.away_team_id].join(":") : "";
+  const [metadata, setMetadata] = useState<{ key: string; sport: string; error: string | null } | null>(null);
   const [homeTeam, setHomeTeam] = useState<TeamInfo | null>(null);
   const [awayTeam, setAwayTeam] = useState<TeamInfo | null>(null);
   const [homePlayers, setHomePlayers] = useState<PlayerOption[]>([]);
@@ -35,21 +39,39 @@ export default function ScorekeeperMatchControlPage() {
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
 
   useEffect(() => {
-    if (!match) return;
-    supabase.from("tournaments").select("sport").eq("id", match.tournament_id).single().then(({ data }) => setSport(data?.sport ?? "football"));
-    if (match.home_team_id) {
-      supabase.from("teams").select("id, name, logo_url").eq("id", match.home_team_id).single().then(({ data }) => setHomeTeam(data));
-      supabase.from("players").select("id, full_name").eq("team_id", match.home_team_id).is("deleted_at", null).then(({ data }) => setHomePlayers(data ?? []));
-    }
-    if (match.away_team_id) {
-      supabase.from("teams").select("id, name, logo_url").eq("id", match.away_team_id).single().then(({ data }) => setAwayTeam(data));
-      supabase.from("players").select("id, full_name").eq("team_id", match.away_team_id).is("deleted_at", null).then(({ data }) => setAwayPlayers(data ?? []));
-    }
-  }, [match]);
+    if (!match || match.id !== id || !allowed) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const [sportRes, homeRes, awayRes, homePlayersRes, awayPlayersRes] = await Promise.all([
+          supabase.from("tournaments").select("sport").eq("id", match.tournament_id).single(),
+          match.home_team_id ? supabase.from("teams").select("id, name, logo_url").eq("id", match.home_team_id).single() : Promise.resolve({data:null,error:null}),
+          match.away_team_id ? supabase.from("teams").select("id, name, logo_url").eq("id", match.away_team_id).single() : Promise.resolve({data:null,error:null}),
+          match.home_team_id ? supabase.from("players").select("id, full_name").eq("team_id", match.home_team_id).is("deleted_at", null) : Promise.resolve({data:[],error:null}),
+          match.away_team_id ? supabase.from("players").select("id, full_name").eq("team_id", match.away_team_id).is("deleted_at", null) : Promise.resolve({data:[],error:null}),
+        ]);
+        if (!active) return;
+        const err = sportRes.error ?? homeRes.error ?? awayRes.error ?? homePlayersRes.error ?? awayPlayersRes.error;
+        if (err || !sportRes.data?.sport) { setMetadata({key: metadataKey, sport: "", error: err?.message ?? "Tournament sport unavailable"}); return; }
+        setHomeTeam(homeRes.data); setAwayTeam(awayRes.data);
+        setHomePlayers(homePlayersRes.data ?? []); setAwayPlayers(awayPlayersRes.data ?? []);
+        setMetadata({key: metadataKey, sport: sportRes.data.sport, error:null});
+      } catch (err) {
+        if (active) setMetadata({key: metadataKey,sport:"",error:getErrorMessage(err)});
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [metadataKey, id, allowed]);
 
-  if (isLoading) return <PageLoader label="Loading match control room..." />;
+  if (isLoading || (match && match.id !== id) || pending) return <PageLoader label="Loading match control room..." />;
   if (!match) return <div className="p-6"><ErrorState title="Match unavailable" message="This match was not found or you do not have permission to view it." /></div>;
 
+  if (!allowed) return <div className="space-y-4 p-6"><Link to={backTo} className="text-sm text-[var(--color-primary-ink)]">Back to matches</Link><ErrorState title="Scoring unavailable" message={accessError ?? "You cannot control this match. Check tournament ownership, staff assignment or rental access. Expired tournaments are read-only."} /></div>;
+
+  if (metadata?.key !== metadataKey) return <PageLoader label="Loading match teams and scoring rules..." />;
+  if (metadata.error) return <div className="p-6"><ErrorState title="Match details unavailable" message={metadata.error} /></div>;
+  const sport = metadata.sport;
   const config = getSportConfig(sport);
   const isCricket = sport.toLowerCase() === "cricket";
   const otherScorekeepers = presentUsers.filter((u) => u.profileId !== profile?.id && u.role === "scorekeeper");
@@ -93,7 +115,7 @@ export default function ScorekeeperMatchControlPage() {
           {toast.message}
         </div>
       )}
-      <Link to="/scorekeeper" className="flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)]">
+      <Link to={backTo} className="flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)]">
         <ArrowLeft size={15} /> Back to matches
       </Link>
 
