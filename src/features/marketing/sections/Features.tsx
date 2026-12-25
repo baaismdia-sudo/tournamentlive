@@ -1,57 +1,33 @@
-import { SectionTitle } from "../components/SectionTitle";
-import { MarketingIcon } from "../components/IconWrapper";
+import { Activity, Trophy, PanelsTopLeft, ChartNoAxesCombined, Image, CalendarClock, ArrowRight } from "lucide-react";
 import { Button } from "../components/Button";
-import { motion } from "framer-motion";
-import { FEATURES } from "../data/content";
 
-// Layout only mirrors the reference's staggered bento grid + pill row —
-// colors/fonts still come entirely from the app's existing theme tokens.
+const groups = [
+  { icon: Activity, title: "Live scores & commentary", description: "Update scores and match events from your phone. Fans follow the action in real time." },
+  { icon: Trophy, title: "Tournament management", description: "Manage teams, players, fixtures and competition formats in one place." },
+  { icon: PanelsTopLeft, title: "Your own tournament website", description: "Customize your logo, themes, navigation and pages without writing code." },
+  { icon: ChartNoAxesCombined, title: "Standings & statistics", description: "Display results, points tables and player performance as matches progress." },
+  { icon: Image, title: "Sponsors & content", description: "Showcase sponsors, photos, match reports, news and live streams." },
+  { icon: CalendarClock, title: "Flexible rental & access", description: "Choose a rental period and give your organizers, managers and scorekeepers the right access." },
+];
+
 export function Features() {
   return (
-    <section id="features" className="px-6 py-24">
-      <div className="mx-auto max-w-7xl">
-        <SectionTitle
-          eyebrow="Features"
-          title="Everything a tournament website needs"
-          subtitle="Built for organizers, scorekeepers, and fans — all in one platform."
-        />
-
-        <div className="mt-10 flex justify-center">
-          <Button to="/register" size="lg">
-            Create my tournament
-          </Button>
+    <section id="features" aria-labelledby="scorio-features-title" className="px-4 py-12 sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-[1312px]">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+          <div className="max-w-2xl">
+            <h2 id="scorio-features-title" className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--color-heading)] sm:text-4xl">Everything you need to run a tournament.</h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">One platform for organizing, scoring and sharing your competition.</p>
+          </div>
+          <Button to="/register" size="md">Create my tournament <ArrowRight size={16} aria-hidden="true"/></Button>
         </div>
-
-        {/* Staggered bento grid: CSS multi-column gives the varied-height,
-            interlocking card layout without needing a JS masonry library. */}
-        <div className="mt-14 columns-1 gap-5 sm:columns-2 lg:columns-3">
-          {FEATURES.map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.4, delay: Math.min(i * 0.04, 0.4) }}
-              className="mb-5 break-inside-avoid rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 transition-shadow hover:shadow-lg hover:shadow-[color:color-mix(in_srgb,var(--color-brand)_5%,transparent)]"
-            >
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[color:color-mix(in_srgb,var(--color-brand)_10%,transparent)] text-xl text-[var(--color-primary-ink)]">
-                <MarketingIcon icon={f.icon} />
-              </div>
-              <h3 className="font-semibold text-[var(--color-text)]">{f.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{f.description}</p>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Quick-scan pill row summarizing every capability at a glance. */}
-        <div className="mt-8 flex flex-wrap justify-center gap-2.5">
-          {FEATURES.map((f) => (
-            <span
-              key={f.title}
-              className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] px-4 py-2 text-sm font-medium text-[var(--color-text)]"
-            >
-              {f.title}
-            </span>
+        <div className="grid grid-cols-1 gap-3 min-[340px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {groups.map(({ icon: Icon, title, description }) => (
+            <article key={title} className="group min-w-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[color:color-mix(in_srgb,var(--color-primary)_55%,var(--color-border))] sm:p-6">
+              <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-[color:color-mix(in_srgb,var(--color-primary)_12%,transparent)] text-[var(--color-primary-ink)] sm:h-12 sm:w-12"><Icon size={22} strokeWidth={1.8} aria-hidden="true" /></div>
+              <h3 className="font-display text-sm font-bold leading-snug text-[var(--color-heading)] sm:text-lg">{title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--color-muted)] sm:text-sm">{description}</p>
+            </article>
           ))}
         </div>
       </div>

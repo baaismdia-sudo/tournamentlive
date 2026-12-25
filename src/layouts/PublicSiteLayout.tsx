@@ -52,6 +52,13 @@ export default function PublicSiteLayout() {
 
   useEffect(() => {
     if (!tournamentId || isLoading || siteSettings?.maintenance_mode) return;
+    // An embedded marketing demo is not an organic tournament visitor.
+    if (window.self !== window.top) {
+      try {
+        const referrer = new URL(document.referrer);
+        if (referrer.origin === window.location.origin && ["/", "/demo"].includes(referrer.pathname)) return;
+      } catch { /* An unknown referrer is handled as a normal public visit. */ }
+    }
     const key = tournamentId + location.pathname;
     if (lastView.current === key) return;
     lastView.current = key;

@@ -1,61 +1,64 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { SectionTitle } from "../components/SectionTitle";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Monitor, Tablet, Smartphone, Globe2, RefreshCw } from "lucide-react";
 import { Button } from "../components/Button";
 
+const DEMO_URL = "/tournament/ssl07";
 const DEVICES = [
-  { id: "desktop", label: "Desktop", frameClass: "w-full h-[420px]" },
-  { id: "tablet", label: "Tablet", frameClass: "w-[420px] h-[420px] mx-auto" },
-  { id: "mobile", label: "Mobile", frameClass: "w-[260px] h-[420px] mx-auto" },
+  { id: "desktop", label: "Desktop", width: 1120, height: 620, icon: Monitor },
+  { id: "tablet", label: "Tablet", width: 768, height: 700, icon: Tablet },
+  { id: "mobile", label: "Mobile", width: 390, height: 640, icon: Smartphone },
 ] as const;
+type Device = typeof DEVICES[number]["id"];
 
 export function LiveDemo() {
-  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("desktop");
-  const active = DEVICES.find((d) => d.id === device)!;
-
+  const [device, setDevice] = useState<Device>(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "mobile" : "desktop");
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const [version, setVersion] = useState(0);
+  const stage = useRef<HTMLDivElement>(null);
+  const active = DEVICES.find(d => d.id === device)!;
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => setAvailableWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const renderedWidth = Math.min(availableWidth || active.width, active.width);
+  const scale = renderedWidth / active.width;
   return (
-    <section id="demo" className="px-6 py-24">
-      <div className="mx-auto max-w-6xl">
-        <SectionTitle eyebrow="Live Demo" title="See it before you build it" subtitle="Preview how your tournament site looks on any device." />
-
-        <div className="mt-8 flex justify-center gap-2">
-          {DEVICES.map((d) => (
-            <button
-              key={d.id}
-              onClick={() => setDevice(d.id)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                device === d.id
-                  ? "bg-[var(--color-brand)] text-[var(--color-on-primary)]"
-                  : "bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:bg-[var(--color-border)]"
-              }`}
-            >
-              {d.label}
+    <section id="demo" aria-labelledby="scorio-demo-title" className="border-y border-[var(--color-border)] bg-[var(--color-background)] px-4 py-12 sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-[1312px]">
+        <div className="mx-auto max-w-2xl text-center">
+          <h2 id="scorio-demo-title" className="font-display text-3xl font-bold tracking-tight text-[var(--color-heading)] sm:text-4xl">See it before you build it.</h2>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">Explore a real Scorio demo tournament website. Browse fixtures, results, teams and standings, and see how it looks on different screen sizes.</p>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Preview screen size">
+          {DEVICES.map(({id,label,icon:Icon}) => (
+            <button type="button" key={id} aria-pressed={device===id} onClick={() => setDevice(id)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${device===id?"border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]":"border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-heading)]"}`}>
+              <Icon size={17} aria-hidden="true"/>{label}
             </button>
           ))}
         </div>
-
-        <motion.div
-          key={device}
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
-          className={`mt-10 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl ${active.frameClass}`}
-        >
-          <div className="flex h-9 items-center gap-1.5 border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] px-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
+        <div ref={stage} className="mx-auto mt-6 w-full max-w-[1120px] min-w-0">
+          <div style={{width:renderedWidth,maxWidth:"100%"}} className="mx-auto overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg transition-[width] duration-200">
+            <div className="flex min-w-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3 py-2.5 sm:px-4">
+              <div aria-hidden="true" className="hidden shrink-0 gap-1.5 sm:flex"><span className="h-2 w-2 rounded-full bg-red-400"/><span className="h-2 w-2 rounded-full bg-amber-400"/><span className="h-2 w-2 rounded-full bg-green-400"/></div>
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs text-[var(--color-muted)]"><Globe2 size={14} className="shrink-0" aria-hidden="true"/><span className="truncate">SSL07 · Tournament demo</span></div>
+              <button type="button" onClick={()=>setVersion(v=>v+1)} aria-label="Reload tournament preview" title="Reload preview" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--color-muted)] hover:bg-[var(--color-border)]"><RefreshCw size={16}/></button>
+              <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" aria-label="Open tournament preview in new tab" title="Open full website" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--color-muted)] hover:bg-[var(--color-border)]"><ArrowUpRight size={18}/></a>
+            </div>
+            <div style={{height: active.height * scale}} className="relative overflow-hidden bg-[var(--color-surface)]">
+              <iframe key={version} src={DEMO_URL} title="Interactive SSL07 tournament website demo" loading="lazy" style={{width:active.width,height:active.height,transform:`scale(${scale})`,transformOrigin:"top left"}} className="absolute left-0 top-0 block max-w-none border-0"/>
+            </div>
           </div>
-          <div className="flex h-[calc(100%-2.25rem)] flex-col items-center justify-center gap-3 bg-gradient-to-br from-[color:color-mix(in_srgb,var(--color-brand)_5%,transparent)] to-[color:color-mix(in_srgb,var(--color-accent)_5%,transparent)] p-6 text-center">
-            <p className="text-sm text-[var(--color-text-muted)]">Kodungallur Premier Cup 2026</p>
-            <p className="text-4xl font-bold text-[var(--color-text)]">FC Kodungallur 2 – 1 Thrissur Titans</p>
-            <p className="text-xs font-medium text-[var(--color-success)]">● Live · 67' Second Half</p>
-          </div>
-        </motion.div>
-
-        <div className="mt-8 flex justify-center gap-3">
-          <Button to="/demo" size="lg">Open demo</Button>
-          <Button href="#" variant="ghost" size="lg">Watch live demo</Button>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-[var(--color-muted)]"><span>Scroll or tap inside the preview to explore. </span><span>Demo tournament data, not an official ISL score feed.</span></div>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">Open full demo <ArrowUpRight size={17}/></a>
+          <Button to="/pricing" variant="ghost" size="md">Explore rental plans</Button>
         </div>
       </div>
     </section>

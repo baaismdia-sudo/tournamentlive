@@ -17,11 +17,7 @@ const LiveDemo = lazy(() => import("../../features/marketing/sections/LiveDemo")
 const HowItWorks = lazy(() => import("../../features/marketing/sections/HowItWorks").then((m) => ({ default: m.HowItWorks })));
 const SupportedSports = lazy(() => import("../../features/marketing/sections/SupportedSports").then((m) => ({ default: m.SupportedSports })));
 const WhyChooseUs = lazy(() => import("../../features/marketing/sections/WhyChooseUs").then((m) => ({ default: m.WhyChooseUs })));
-const WebsiteCustomizationShowcase = lazy(() =>
-  import("../../features/marketing/sections/WebsiteCustomizationShowcase").then((m) => ({ default: m.WebsiteCustomizationShowcase }))
-);
 const LiveScoreShowcase = lazy(() => import("../../features/marketing/sections/LiveScoreShowcase").then((m) => ({ default: m.LiveScoreShowcase })));
-const Screenshots = lazy(() => import("../../features/marketing/sections/Screenshots").then((m) => ({ default: m.Screenshots })));
 const Pricing = lazy(() => import("../../features/marketing/sections/Pricing").then((m) => ({ default: m.Pricing })));
 const Testimonials = lazy(() => import("../../features/marketing/sections/Testimonials").then((m) => ({ default: m.Testimonials })));
 const Faq = lazy(() => import("../../features/marketing/sections/Faq").then((m) => ({ default: m.Faq })));
@@ -56,9 +52,7 @@ export default function LandingPage() {
         <Suspense fallback={<SectionFallback />}><HowItWorks /></Suspense>
         <Suspense fallback={<SectionFallback />}><SupportedSports /></Suspense>
         <Suspense fallback={<SectionFallback />}><WhyChooseUs /></Suspense>
-        <Suspense fallback={<SectionFallback />}><WebsiteCustomizationShowcase /></Suspense>
         <Suspense fallback={<SectionFallback />}><LiveScoreShowcase /></Suspense>
-        <Suspense fallback={<SectionFallback />}><Screenshots /></Suspense>
         <Suspense fallback={<SectionFallback />}><Pricing /></Suspense>
         <Suspense fallback={<SectionFallback />}><Testimonials /></Suspense>
         <Suspense fallback={<SectionFallback />}><Faq /></Suspense>

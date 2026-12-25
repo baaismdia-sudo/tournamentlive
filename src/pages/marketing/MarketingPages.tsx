@@ -51,7 +51,7 @@ export function PricingPage() {
 export function DemoPage() {
   return (
     <MarketingShell path="/demo" seoTitle="Live demo" seoDescription="See a live Scorio tournament site and scoreboard before you build your own."
-      eyebrow="Live demo" title="See it before you build it" subtitle="A real tournament site, a real live scoreboard — explore what your players and fans will see.">
+      eyebrow="Live demo" title="See it before you build it" subtitle="Explore an example public tournament website before renting your own.">
       <Lazy><LiveDemo /></Lazy><Lazy><LiveScoreShowcase /></Lazy><Lazy><CtaSection /></Lazy>
     </MarketingShell>
   );
