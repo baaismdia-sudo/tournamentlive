@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ErrorState } from "../../components/ui/ErrorState";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -19,20 +20,23 @@ export const LEADERBOARDS_BY_SPORT: Record<string, { statKey: string; label: str
 
 export default function StatisticsPage() {
   const { tournament } = useSiteContext();
+  const [error, setError] = useState<string | null>(null);
   const [boards, setBoards] = useState<{ label: string; rows: LeaderRow[] }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true; setError(null); setIsLoading(true);
     const boardConfigs = LEADERBOARDS_BY_SPORT[getSportConfig(tournament.sport).key] ?? LEADERBOARDS_BY_SPORT.football;
 
     Promise.all(
       boardConfigs.map(async (cfg) => {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("player_statistics")
-          .select("stat_value, players!inner(id, full_name, teams!inner(tournament_id)), match_events!source_event_id(undone)")
+          .select("stat_value, players!player_statistics_player_id_fkey!inner(id, full_name, teams!players_team_id_fkey!inner(tournament_id)), match_events!source_event_id(undone)")
           .eq("stat_key", cfg.statKey)
           .eq("players.teams.tournament_id", tournament.id);
 
+        if (error) throw error;
         const totals = new Map<string, LeaderRow>();
         ((data ?? []) as unknown as { stat_value: number; players: { id: string; full_name: string }; match_events: { undone: boolean } | null }[]).forEach((row) => {
           if (row.match_events?.undone) return;
@@ -43,12 +47,16 @@ export default function StatisticsPage() {
         return { label: cfg.label, rows: [...totals.values()].sort((a, b) => b.total - a.total).slice(0, 10) };
       })
     ).then((results) => {
+      if (!active) return;
       setBoards(results);
       setIsLoading(false);
-    });
+    }).catch(err => { if(active) {setError(err.message ?? "Could not load statistics"); setIsLoading(false);} });
+    return () => { active = false; };
   }, [tournament.id, tournament.sport]);
 
   if (isLoading) return <PageLoader label="Loading statistics..." />;
+
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-8">

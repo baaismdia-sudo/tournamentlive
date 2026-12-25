@@ -87,6 +87,7 @@ export default function ScorekeeperMatchControlPage({ organizerWorkspace = false
   const runAction = async (label: string, action: () => Promise<void>) => {
     try {
       await action();
+      await refetch();
     } catch (err) {
       notify(`${label} failed: ${getErrorMessage(err)}`, true);
     }
@@ -146,7 +147,8 @@ export default function ScorekeeperMatchControlPage({ organizerWorkspace = false
             {config.periods.filter((p, i, arr) => arr.indexOf(p) === i).map((period) => (
               <button
                 key={period}
-                onClick={() => runAction("Update status", () => setMatchStatus(match.id, period))}
+                onClick={() => runAction("Update status", () => period === "completed" ? endMatch(match.id, liveScore?.home_score ?? match.home_score, liveScore?.away_score ?? match.away_score) : period === "live" && !liveScore ? startMatch(match.id) : setMatchStatus(match.id, period))}
+                disabled={match.status === "completed"}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize ${
                   match.status === period ? "border-[var(--color-primary)] bg-[color:color-mix(in_srgb,var(--color-primary)_10%,transparent)] text-[var(--color-primary-ink)]" : "border-[var(--color-border)] text-[var(--color-muted)]"
                 }`}
@@ -158,7 +160,7 @@ export default function ScorekeeperMatchControlPage({ organizerWorkspace = false
 
           <section>
             <h2 className="mb-3 font-heading text-sm font-semibold text-[var(--color-heading)]">Quick actions</h2>
-            <QuickActionButtons actions={config.quickActions} homePlayers={homePlayers} awayPlayers={awayPlayers} onAction={handleAction} />
+            {["live","extra_time","penalty_shootout"].includes(match.status) ? <QuickActionButtons actions={match.status === "penalty_shootout" ? config.quickActions.filter(a=>["penalty_goal","missed_penalty"].includes(a.eventType)) : config.quickActions} homePlayers={homePlayers} awayPlayers={awayPlayers} onAction={handleAction} /> : <p className="text-sm text-[var(--color-muted)]">Start or resume play to record events.</p>}
           </section>
 
           <section>

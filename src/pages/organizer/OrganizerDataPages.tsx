@@ -94,7 +94,7 @@ export function OrganizerStatisticsPage(){
     async function load(){
       const totals=new Map<string,{player:string;stat:string;total:number}>();
       for(let offset=0;;offset+=500){
-        const {data,error}=await supabase.from("player_statistics").select("stat_key,stat_value,players!inner(id,full_name,teams!inner(tournament_id)),match_events!source_event_id(undone)").eq("players.teams.tournament_id",state.selectedId).order("id").range(offset,offset+499);
+        const {data,error}=await supabase.from("player_statistics").select("stat_key,stat_value,players!player_statistics_player_id_fkey!inner(id,full_name,teams!players_team_id_fkey!inner(tournament_id)),match_events!source_event_id(undone)").eq("players.teams.tournament_id",state.selectedId).order("id").range(offset,offset+499);
         if(!active)return;
         if(error)throw error;
         for(const r of (data??[]) as unknown as StatRow[]){if(r.match_events?.undone)continue;const key=r.players.id+":"+r.stat_key;const old=totals.get(key);totals.set(key,{player:r.players.full_name,stat:r.stat_key,total:(old?.total??0)+Number(r.stat_value)});}

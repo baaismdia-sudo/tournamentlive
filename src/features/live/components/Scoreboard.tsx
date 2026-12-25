@@ -9,6 +9,9 @@ export function Scoreboard({
   archived?:boolean; match: MatchRow; liveScore: LiveScoreRow | null; homeTeam: TeamInfo | null; awayTeam: TeamInfo | null;
 }) {
   const clock = useMatchClock(archived?null:liveScore);
+  const shootoutHome = Number(liveScore?.sport_state?.shootout_home ?? 0);
+  const shootoutAway = Number(liveScore?.sport_state?.shootout_away ?? 0);
+  const showShootout = match.status === "penalty_shootout" || !!(shootoutHome || shootoutAway);
   const staleClock = clock.displaySeconds > 24 * 60 * 60;
   const isLive = !archived && ["live","half_time","extra_time","penalty_shootout","warm_up"].includes(match.status);
 
@@ -27,6 +30,7 @@ export function Scoreboard({
           <p className="whitespace-nowrap text-3xl font-bold text-[var(--color-heading)] sm:text-5xl">
             {liveScore?.home_score ?? match.home_score} – {liveScore?.away_score ?? match.away_score}
           </p>
+          {showShootout && <p className="mt-1 text-sm font-semibold text-[var(--color-primary-ink)]">Pens: {shootoutHome} – {shootoutAway}</p>}
           <p className="mt-1.5 text-xs capitalize text-[var(--color-muted)]">{archived?"Recorded score":liveScore?.period ?? match.status.replace("_", " ")}</p>
         </div>
         <TeamBlock team={awayTeam} align="right" />
@@ -39,9 +43,9 @@ function TeamBlock({ team, align = "left" }: { team: TeamInfo | null; align?: "l
   return (
     <div className={`flex min-w-0 items-center gap-2 sm:gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--color-surface-secondary)] sm:h-12 sm:w-12">
-        {team?.logo_url ? <img src={team.logo_url} alt="" className="h-full w-full object-cover" /> : "🏳️"}
+        {team?.logo_url ? <img src={team.logo_url} alt="" className="h-full w-full object-contain" /> : "🏳️"}
       </div>
-      <p className="min-w-0 truncate text-sm font-medium text-[var(--color-heading)] sm:text-base">{team?.name ?? "TBD"}</p>
+      <p className="min-w-0 break-words text-xs font-medium sm:text-sm text-[var(--color-heading)] sm:text-base">{team?.name ?? "TBD"}</p>
     </div>
   );
 }

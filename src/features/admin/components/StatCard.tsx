@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
@@ -7,7 +9,9 @@ export function StatCard({
   icon: Icon,
   trend,
   tone = "primary",
+  to,
 }: {
+  to?: string;
   label: string;
   value: string;
   icon: LucideIcon;
@@ -23,7 +27,7 @@ export function StatCard({
     danger: "bg-[color:color-mix(in_srgb,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]",
   };
 
-  return (
+  const content = (
     <div className="rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]">
       <div className="flex items-start justify-between">
         <div>
@@ -34,6 +38,7 @@ export function StatCard({
           <Icon size={18} />
         </div>
       </div>
+      {to && <span className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--color-muted)]">View details <ArrowUpRight size={12}/></span>}
       {trend && (
         <p className={`mt-3 flex items-center gap-1 text-xs font-medium ${trend.direction === "up" ? "text-[var(--color-success)]" : "text-[var(--color-danger)]"}`}>
           {trend.direction === "up" ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
@@ -42,4 +47,5 @@ export function StatCard({
       )}
     </div>
   );
+  return to ? <Link to={to} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] hover:opacity-95">{content}</Link> : content;
 }

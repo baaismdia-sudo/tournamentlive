@@ -23,7 +23,7 @@ export function useGlobalSearch(query: string) {
       const like = `%${query}%`;
       const [teams, players, officials, venues] = await Promise.all([
         supabase.from("teams").select("id, name").ilike("name", like).limit(5),
-        supabase.from("players").select("id, full_name, teams(name)").ilike("full_name", like).limit(5),
+        supabase.from("players").select("id, full_name, teams!players_team_id_fkey(name)").ilike("full_name", like).limit(5),
         supabase.from("officials").select("id, full_name, role").ilike("full_name", like).limit(5),
         supabase.from("venues").select("id, name, city").ilike("name", like).limit(5),
       ]);

@@ -1,10 +1,11 @@
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 import { Drawer } from "../../features/admin/components/Drawer";
 import { SelectField, TextField } from "../../features/admin/components/FormField";
 import { getTournamentUrl } from "../../lib/publicUrls";
-import { Copy, ExternalLink, Pause, Play, Ban, CheckCircle2, Archive, RotateCcw } from "lucide-react";
+import { Copy, ExternalLink, Ban, Archive } from "lucide-react";
 
 interface OrganizerOption {
   id: string;
@@ -52,7 +53,8 @@ export default function AdminTournamentsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [params] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState(params.get("status") ?? "");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -114,12 +116,8 @@ export default function AdminTournamentsPage() {
     load();
   };
 
-  const pause = (row: TournamentRow) => updateStatus(row, "paused", { is_public: false });
-  const resume = (row: TournamentRow) => updateStatus(row, "active", { is_public: true });
   const suspend = (row: TournamentRow) => updateStatus(row, "suspended", { is_public: false });
-  const complete = (row: TournamentRow) => updateStatus(row, "completed");
-  const archive = (row: TournamentRow) => updateStatus(row, "archived", { is_public: false, deleted_at: new Date().toISOString() });
-  const restore = (row: TournamentRow) => updateStatus(row, "active", { deleted_at: null, is_public: true });
+  const archive = (row: TournamentRow) => updateStatus(row, "archived");
 
   const openReassign = (row: TournamentRow) => {
     setEditing(row);
@@ -191,26 +189,13 @@ export default function AdminTournamentsPage() {
       header: "Actions",
       render: (t) => (
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => openReassign(t)} className="text-xs font-medium text-[var(--color-primary-ink)] hover:underline">
-            Reassign
-          </button>
-          {t.status === "active" && (
-            <button onClick={() => pause(t)} aria-label="Pause" title="Pause" className="text-[var(--color-warning)] hover:opacity-75"><Pause size={15} /></button>
-          )}
-          {(t.status === "paused" || t.status === "suspended") && (
-            <button onClick={() => resume(t)} aria-label="Resume" title="Resume" className="text-[var(--color-success)] hover:opacity-75"><Play size={15} /></button>
-          )}
-          {t.status !== "suspended" && (
-            <button onClick={() => suspend(t)} aria-label="Suspend" title="Suspend" className="text-[var(--color-danger)] hover:opacity-75"><Ban size={15} /></button>
-          )}
-          {t.status !== "completed" && t.status !== "archived" && (
-            <button onClick={() => complete(t)} aria-label="Mark complete" title="Mark complete" className="text-[var(--color-primary-ink)] hover:opacity-75"><CheckCircle2 size={15} /></button>
-          )}
-          {!t.deleted_at ? (
-            <button onClick={() => archive(t)} aria-label="Archive" title="Archive" className="text-[var(--color-muted)] hover:opacity-75"><Archive size={15} /></button>
-          ) : (
-            <button onClick={() => restore(t)} aria-label="Restore" title="Restore" className="text-[var(--color-success)] hover:opacity-75"><RotateCcw size={15} /></button>
-          )}
+          {t.status === "archived" || t.deleted_at ? (
+            <Link className="text-xs font-medium text-[var(--color-primary-ink)] hover:underline" to="/admin/subscriptions">Read-only · manage renewal</Link>
+          ) : <>
+            <button onClick={() => openReassign(t)} className="text-xs font-medium text-[var(--color-primary-ink)] hover:underline">Reassign</button>
+            {t.status === "suspended" ? <Link className="text-xs font-medium text-[var(--color-primary-ink)]" to="/admin/subscriptions">Manage rental</Link> : <button onClick={() => suspend(t)} aria-label="Suspend" title="Suspend" className="text-[var(--color-danger)] hover:opacity-75"><Ban size={15} /></button>}
+            {["active","expiring"].includes(t.status) && <button onClick={() => { if(window.confirm("Archive this tournament? It will remain publicly readable; renew through Rentals to reopen.")) void archive(t); }} aria-label="Archive" title="Archive" className="text-[var(--color-muted)] hover:opacity-75"><Archive size={15} /></button>}
+          </>}
         </div>
       ),
     },
@@ -233,8 +218,6 @@ export default function AdminTournamentsPage() {
             { value: "draft", label: "Draft" },
             { value: "pending_payment", label: "Pending payment" },
             { value: "active", label: "Active" },
-            { value: "paused", label: "Paused" },
-            { value: "completed", label: "Completed" },
             { value: "expiring", label: "Expiring" },
             { value: "suspended", label: "Suspended" },
             { value: "archived", label: "Archived" },

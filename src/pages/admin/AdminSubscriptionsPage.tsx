@@ -1,5 +1,6 @@
 import { dateTime, money, rentalStatus, rentalDurations } from "../../lib/rentals";
 import { getErrorMessage } from "../../lib/errors";
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -36,7 +37,8 @@ export default function AdminSubscriptionsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [params] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState(params.get("status") ?? "");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);

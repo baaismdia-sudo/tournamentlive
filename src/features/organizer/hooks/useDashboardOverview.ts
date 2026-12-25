@@ -33,7 +33,7 @@ export function useDashboardOverview(tournaments:TournamentOption[], loading:boo
         const [l,n,c,t,p,liveRows,nextRows,resultRows]=await Promise.all([
           liveCount,nextCount,supabase.from("matches").select("id",{count:"exact",head:true}).in("tournament_id",all).eq("status","completed"),
           supabase.from("teams").select("id",{count:"exact",head:true}).in("tournament_id",all).is("deleted_at",null),
-          supabase.from("players").select("id,teams!inner(tournament_id,deleted_at)",{count:"exact",head:true}).in("teams.tournament_id",all).is("teams.deleted_at",null).is("deleted_at",null),
+          supabase.from("players").select("id,teams!players_team_id_fkey!inner(tournament_id,deleted_at)",{count:"exact",head:true}).in("teams.tournament_id",all).is("teams.deleted_at",null).is("deleted_at",null),
           inPlay,next,supabase.from("matches").select(columns).in("tournament_id",all).eq("status","completed").order("ended_at",{ascending:false,nullsFirst:false}).limit(4),
         ]);
         const error=[l,n,c,t,p,liveRows,nextRows,resultRows].find(r=>r.error)?.error;

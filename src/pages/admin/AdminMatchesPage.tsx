@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -32,7 +33,8 @@ export default function AdminMatchesPage() {
   const [rows, setRows] = useState<MatchRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [params] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState(params.get("status") ?? "");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +51,8 @@ export default function AdminMatchesPage() {
       )
       .order("scheduled_at", { ascending: false })
       .range(from, to);
-    if (statusFilter) query = query.eq("status", statusFilter);
+    if (statusFilter === "in-play") query = query.in("status", ["live","warm_up","half_time","break","extra_time","penalty_shootout"]);
+    else if (statusFilter) query = query.eq("status", statusFilter);
     const { data, error: err, count } = await query;
     if (err) {
       setError(err.message);
@@ -97,7 +100,7 @@ export default function AdminMatchesPage() {
       <title>Matches · Scorio Admin</title>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        {["", "scheduled", "live", "completed", "postponed", "cancelled", "abandoned"].map((s) => (
+        {["", "scheduled", "in-play", "live", "completed", "postponed", "cancelled", "abandoned"].map((s) => (
           <button
             key={s || "all"}
             onClick={() => { setPage(1); setStatusFilter(s); }}

@@ -49,7 +49,7 @@ export default function PlayerProfilePage() {
   useEffect(() => {
     if (!id) return;
     Promise.all([
-      supabase.from("players").select("*, teams(name, tournament_id, tournaments(slug))").eq("id", id).single(),
+      supabase.from("players").select("*, teams!players_team_id_fkey(name, tournament_id, tournaments!teams_tournament_id_fkey(slug))").eq("id", id).single(),
       supabase
         .from("player_statistics")
         .select("stat_key, stat_value, match_events!source_event_id(undone)")

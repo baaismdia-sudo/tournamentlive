@@ -29,6 +29,11 @@ export async function resumeClock(matchId: string) {
 
 export async function setMatchStatus(matchId: string, status: string) {
   return tracked("scoring.match.status", { matchId, status }, async () => {
+    if (status === "penalty_shootout") {
+      const {data,error} = await supabase.from("matches").select("home_score,away_score,started_at").eq("id", matchId).single();
+      if(error) throw error;
+      if(!data.started_at || data.home_score !== data.away_score) throw new Error("A shootout requires a started, tied match");
+    }
     const { error: matchErr } = await supabase.from("matches").update({ status }).eq("id", matchId);
     if (matchErr) throw matchErr;
     const { error: scoreErr } = await supabase.from("live_scores").update({ period: status.replace("_", " ") }).eq("match_id", matchId);
@@ -38,25 +43,8 @@ export async function setMatchStatus(matchId: string, status: string) {
 
 export async function endMatch(matchId: string, homeScore: number, awayScore: number) {
   return tracked("scoring.match.end", { matchId, homeScore, awayScore }, async () => {
-    // Previously computed but never saved (a real bug — matches always ended
-    // with no winner recorded, regardless of the final score).
-    const winnerTeamField =
-      homeScore > awayScore ? "home_team_id" : awayScore > homeScore ? "away_team_id" : null;
-    const { data: matchRow, error: fetchErr } = await supabase.from("matches").select("home_team_id, away_team_id").eq("id", matchId).single();
-    if (fetchErr) throw fetchErr;
-    const winnerTeamId = winnerTeamField ? (matchRow as Record<string, string | null>)[winnerTeamField] : null;
-
-    const { error: matchErr } = await supabase.from("matches").update({
-      status: "completed",
-      ended_at: new Date().toISOString(),
-      home_score: homeScore,
-      away_score: awayScore,
-      winner_team_id: winnerTeamId,
-    }).eq("id", matchId);
-    if (matchErr) throw matchErr;
-
-    const { error: scoreErr } = await supabase.from("live_scores").update({ is_live: false, clock_status: "stopped" }).eq("match_id", matchId);
-    if (scoreErr) throw scoreErr;
+    const { error } = await supabase.rpc("end_match_atomic", { p_match_id: matchId });
+    if (error) throw error;
   });
 }
 

@@ -29,7 +29,7 @@ export default function HomePage() {
         supabase.from("standings").select("id,rank,played,won,lost,points,teams(name,logo_url),groups(name)").eq("tournament_id",tournament.id).order("rank",{ascending:true,nullsFirst:false}).limit(8),
         supabase.from("fixtures").select("id,round_name,scheduled_at").eq("tournament_id",tournament.id).order("scheduled_at",{ascending:true,nullsFirst:false}).limit(8),
         ...config.map(async cfg => {
-          const {data} = await supabase.from("player_statistics").select("stat_value,players!inner(id,full_name,teams!inner(tournament_id)),match_events!source_event_id(undone)").eq("stat_key",cfg.statKey).eq("players.teams.tournament_id",tournament.id);
+          const {data} = await supabase.from("player_statistics").select("stat_value,players!player_statistics_player_id_fkey!inner(id,full_name,teams!players_team_id_fkey!inner(tournament_id)),match_events!source_event_id(undone)").eq("stat_key",cfg.statKey).eq("players.teams.tournament_id",tournament.id);
           const totals = new Map<string,{player_id:string;full_name:string;total:number}>();
           for (const row of (data ?? []) as unknown as {stat_value:number;players:{id:string;full_name:string};match_events:{undone:boolean}|null}[]) {
             if (row.match_events?.undone || !row.players) continue;
@@ -49,7 +49,7 @@ export default function HomePage() {
   },[tournament.id,tournament.sport]);
   useEffect(() => {
     supabase.from("teams").select("id, name, logo_url, coach_name, manager_name").eq("tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setTeams(data ?? []));
-    supabase.from("players").select("id, full_name, photo_url, jersey_number, position, nationality, teams!inner(tournament_id)").eq("teams.tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setPlayers(data ?? []));
+    supabase.from("players").select("id, full_name, photo_url, jersey_number, position, nationality, teams!players_team_id_fkey!inner(tournament_id)").eq("teams.tournament_id", tournament.id).is("deleted_at", null).limit(8).then(({ data }) => setPlayers(data ?? []));
     supabase.from("news").select("id, title, slug, excerpt, cover_image_url, published_at").eq("tournament_id", tournament.id).eq("is_published", true).order("published_at", { ascending: false }).limit(3).then(({ data }) => setNews(data ?? []));
     supabase.from("sponsors").select("id, name, logo_url, website_url, tier").eq("tournament_id", tournament.id).then(({ data }) => setSponsors(data ?? []));
     supabase.from("gallery").select("id, caption, media:media_library(file_url)").eq("tournament_id", tournament.id).order("sort_order").limit(8).then(({ data }) => setGalleryImages(data ?? []));

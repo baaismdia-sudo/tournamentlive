@@ -39,7 +39,7 @@ export default function AdminPlayersPage() {
     const to = from + PAGE_SIZE - 1;
     let query = supabase
       .from("players")
-      .select("id, full_name, jersey_number, position, photo_url, status, deleted_at, team:teams(name, tournament:tournaments(name))", { count: "exact" })
+      .select("id, full_name, jersey_number, position, photo_url, status, deleted_at, team:teams!players_team_id_fkey(name, tournament:tournaments!teams_tournament_id_fkey(name))", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(from, to);
     if (search) query = query.ilike("full_name", `%${search}%`);

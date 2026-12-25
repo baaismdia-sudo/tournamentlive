@@ -14,7 +14,7 @@ export function Timeline({
   onChanged?: () => void;
 }) {
   const config = getSportConfig(sport);
-  const iconFor = (eventType: string) => config.quickActions.find((a) => a.eventType === eventType)?.icon ?? "•";
+  const iconFor = (eventType: string) => eventType === "shootout_goal" ? "🎯" : eventType === "shootout_miss" ? "❌" : config.quickActions.find((a) => a.eventType === eventType)?.icon ?? "•";
   const visible = [...events].filter((e) => !e.undone).reverse();
 
   const [editingId, setEditingId] = useState<string | null>(null);

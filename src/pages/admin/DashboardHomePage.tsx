@@ -35,12 +35,12 @@ export default function DashboardHomePage() {
           Array.from({ length: 6 }).map((_, i) => <StatCardSkeleton key={i} />)
         ) : (
           <>
-            <StatCard label="Total Users" value={stats.total_users.toLocaleString()} icon={Users} tone="primary" />
-            <StatCard label="Organizers" value={stats.total_organizers.toLocaleString()} icon={Building2} tone="secondary" />
-            <StatCard label="Active Tournaments" value={stats.active_tournaments.toLocaleString()} icon={Trophy} tone="accent" />
-            <StatCard label="Live Matches" value={stats.live_matches.toLocaleString()} icon={Radio} tone="success" />
-            <StatCard label="Revenue Today" value={formatCurrency(stats.revenue_today)} icon={IndianRupee} tone="warning" />
-            <StatCard label="Revenue (Month)" value={formatCurrency(stats.revenue_this_month)} icon={IndianRupee} tone="primary" />
+            <StatCard to="/admin/users" label="Total Users" value={stats.total_users.toLocaleString()} icon={Users} tone="primary" />
+            <StatCard to="/admin/organizers" label="Organizers" value={stats.total_organizers.toLocaleString()} icon={Building2} tone="secondary" />
+            <StatCard to="/admin/tournaments?status=active" label="Active Tournaments" value={stats.active_tournaments.toLocaleString()} icon={Trophy} tone="accent" />
+            <StatCard to="/admin/matches?status=in-play" label="Live Matches" value={stats.live_matches.toLocaleString()} icon={Radio} tone="success" />
+            <StatCard to="/admin/business" label="Revenue Today" value={formatCurrency(stats.revenue_today)} icon={IndianRupee} tone="warning" />
+            <StatCard to="/admin/business" label="Revenue (Month)" value={formatCurrency(stats.revenue_this_month)} icon={IndianRupee} tone="primary" />
           </>
         )}
       </div>
@@ -48,12 +48,12 @@ export default function DashboardHomePage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {!isLoading && stats && (
           <>
-            <StatCard label="Revenue (Year)" value={formatCurrency(stats.revenue_this_year)} icon={IndianRupee} tone="secondary" />
-            <StatCard label="Active Rentals" value={stats.active_rentals.toLocaleString()} icon={Ticket} tone="success" />
-            <StatCard label="Expired Rentals" value={stats.expired_rentals.toLocaleString()} icon={Clock} tone="warning" />
-            <StatCard label="New Users (7d)" value={stats.new_users_7d.toLocaleString()} icon={UserPlus} tone="accent" />
-            <StatCard label="Open Tickets" value={stats.open_support_tickets.toLocaleString()} icon={LifeBuoy} tone="warning" />
-            <StatCard label="New Messages" value={stats.pending_contact_messages.toLocaleString()} icon={Inbox} tone="primary" />
+            <StatCard to="/admin/business" label="Revenue (Year)" value={formatCurrency(stats.revenue_this_year)} icon={IndianRupee} tone="secondary" />
+            <StatCard to="/admin/subscriptions?status=active" label="Active Rentals" value={stats.active_rentals.toLocaleString()} icon={Ticket} tone="success" />
+            <StatCard to="/admin/subscriptions?status=expired" label="Expired Rentals" value={stats.expired_rentals.toLocaleString()} icon={Clock} tone="warning" />
+            <StatCard to="/admin/users" label="New Users (7d)" value={stats.new_users_7d.toLocaleString()} icon={UserPlus} tone="accent" />
+            <StatCard to="/admin/support-tickets" label="Open Tickets" value={stats.open_support_tickets.toLocaleString()} icon={LifeBuoy} tone="warning" />
+            <StatCard to="/admin/contact-messages" label="New Messages" value={stats.pending_contact_messages.toLocaleString()} icon={Inbox} tone="primary" />
           </>
         )}
       </div>

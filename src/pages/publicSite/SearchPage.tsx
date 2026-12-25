@@ -22,7 +22,7 @@ export default function SearchPage() {
       const like = `%${query}%`;
       const [teams, players, news, sponsors] = await Promise.all([
         supabase.from("teams").select("id, name").eq("tournament_id", tournament.id).ilike("name", like).limit(5),
-        supabase.from("players").select("id, full_name, teams!inner(tournament_id)").eq("teams.tournament_id", tournament.id).ilike("full_name", like).limit(5),
+        supabase.from("players").select("id, full_name, teams!players_team_id_fkey!inner(tournament_id)").eq("teams.tournament_id", tournament.id).ilike("full_name", like).limit(5),
         supabase.from("news").select("id, title, slug").eq("tournament_id", tournament.id).eq("is_published", true).ilike("title", like).limit(5),
         supabase.from("sponsors").select("id, name").eq("tournament_id", tournament.id).ilike("name", like).limit(5),
       ]);
