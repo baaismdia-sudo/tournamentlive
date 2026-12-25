@@ -90,7 +90,6 @@ export const STATS = [
   { value: 100, suffix: "+", label: "Cities" },
 ];
 
-export const TRUSTED_BY = ["Kodungallur Sports Council", "Malabar Sports Club", "Cochin Corporate League", "Thrissur Youth Federation", "Calicut Athletics Trust"];
 
 export const SCREENSHOTS = [
   { title: "Dashboard", emoji: "🖥️" },
