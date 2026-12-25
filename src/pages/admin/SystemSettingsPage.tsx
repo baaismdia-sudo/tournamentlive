@@ -1,3 +1,4 @@
+import MarketingDemoSettings from "./MarketingDemoSettings";
 import { Phone, Mail, Instagram, MessageCircle, ExternalLink } from "lucide-react";
 import { contactDetails, instagramUrl } from "../../features/marketing/hooks/platformContact";
 import { useEffect, useState } from "react";
@@ -94,6 +95,7 @@ export default function SystemSettingsPage() {
           {[{key:"contact_phone",label:"Phone",value:contact.phone,icon:Phone},{key:"whatsapp_number",label:"WhatsApp",value:contact.whatsapp,icon:MessageCircle},{key:"contact_email",label:"Email",value:contact.email,icon:Mail},{key:"instagram",label:"Instagram",value:contact.instagram||"Not configured",icon:Instagram}].map(({key,label,value,icon:Icon})=><div key={key} className="min-w-0 space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-4"><div className="flex items-center gap-2 text-sm font-semibold"><Icon size={17} className="text-[var(--color-primary-ink)]"/>{label}</div><p className="break-all text-xs text-[var(--color-muted)]">Published: {value}</p><input aria-label={label} type={key==="contact_email"?"email":key==="instagram"?"text":"tel"} placeholder={key==="instagram"?"@username or Instagram URL":""} value={drafts[key]??""} onChange={e=>setDrafts(d=>({...d,[key]:e.target.value}))} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 text-sm"/><button disabled={savingKey!==null} onClick={()=>void save(key)} className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-primary)] disabled:opacity-50">{savingKey===key?"Saving…":savedKey===key?"Saved":"Save"}</button></div>)}
         </div>
       </section>
+      <MarketingDemoSettings />
       {GROUPS.map((group) => (
         <section key={group.title} className="space-y-3 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
           <h2 className="font-heading text-sm font-semibold text-[var(--color-heading)]">{group.title}</h2>

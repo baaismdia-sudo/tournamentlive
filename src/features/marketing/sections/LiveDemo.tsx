@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Monitor, Tablet, Smartphone, Globe2, RefreshCw } from "lucide-react";
 import { Button } from "../components/Button";
 
-const DEMO_URL = "/tournament/ssl07";
+import { useMarketingDemo } from "../hooks/marketingDemo";
+const DEMO_URL = "/demo/tournament";
 const DEVICES = [
   { id: "desktop", label: "Desktop", width: 1120, height: 620, icon: Monitor },
   { id: "tablet", label: "Tablet", width: 768, height: 700, icon: Tablet },
@@ -11,6 +12,7 @@ const DEVICES = [
 type Device = typeof DEVICES[number]["id"];
 
 export function LiveDemo() {
+  const demo=useMarketingDemo();
   const [device, setDevice] = useState<Device>(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "mobile" : "desktop");
   const [availableWidth, setAvailableWidth] = useState(0);
   const [version, setVersion] = useState(0);
@@ -46,16 +48,16 @@ export function LiveDemo() {
           <div style={{width:renderedWidth,maxWidth:"100%"}} className="mx-auto overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg transition-[width] duration-200">
             <div className="flex min-w-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3 py-2.5 sm:px-4">
               <div aria-hidden="true" className="hidden shrink-0 gap-1.5 sm:flex"><span className="h-2 w-2 rounded-full bg-red-400"/><span className="h-2 w-2 rounded-full bg-amber-400"/><span className="h-2 w-2 rounded-full bg-green-400"/></div>
-              <div className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs text-[var(--color-muted)]"><Globe2 size={14} className="shrink-0" aria-hidden="true"/><span className="truncate">SSL07 · Tournament demo</span></div>
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 text-xs text-[var(--color-muted)]"><Globe2 size={14} className="shrink-0" aria-hidden="true"/><span className="truncate">{demo.shortTitle} {demo.season} · Tournament demo</span></div>
               <button type="button" onClick={()=>setVersion(v=>v+1)} aria-label="Reload tournament preview" title="Reload preview" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--color-muted)] hover:bg-[var(--color-border)]"><RefreshCw size={16}/></button>
               <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" aria-label="Open tournament preview in new tab" title="Open full website" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--color-muted)] hover:bg-[var(--color-border)]"><ArrowUpRight size={18}/></a>
             </div>
             <div style={{height: active.height * scale}} className="relative overflow-hidden bg-[var(--color-surface)]">
-              <iframe key={version} src={DEMO_URL} title="Interactive SSL07 tournament website demo" loading="lazy" style={{width:active.width,height:active.height,transform:`scale(${scale})`,transformOrigin:"top left"}} className="absolute left-0 top-0 block max-w-none border-0"/>
+              <iframe key={version} src={DEMO_URL} title="Interactive tournament website demo" loading="lazy" style={{width:active.width,height:active.height,transform:`scale(${scale})`,transformOrigin:"top left"}} className="absolute left-0 top-0 block max-w-none border-0"/>
             </div>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-[var(--color-muted)]"><span>Scroll or tap inside the preview to explore. </span><span>Demo tournament data, not an official ISL score feed.</span></div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-[var(--color-muted)]"><span>Scroll or tap inside the preview to explore. </span></div>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">Open full demo <ArrowUpRight size={17}/></a>
           <Button to="/pricing" variant="ghost" size="md">Explore rental plans</Button>

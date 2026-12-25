@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router-dom";
+import ISLDemoPage from "../pages/marketing/ISLDemoPage";
 import LandingPage from "../pages/marketing/LandingPage";
 import {
   FeaturesPage, PricingPage, DemoPage, SportsPage, TemplatesPage, BlogIndexPage, ContactPage,
@@ -16,6 +17,7 @@ export const marketingRoutes: RouteObject[] = [
   { path: "/features", element: <FeaturesPage /> },
   { path: "/pricing", element: <PricingPage /> },
   { path: "/demo", element: <DemoPage /> },
+  { path: "/demo/tournament", element: <ISLDemoPage /> },
   { path: "/sports", element: <SportsPage /> },
   { path: "/templates", element: <TemplatesPage /> },
   { path: "/blog", element: <BlogIndexPage /> },

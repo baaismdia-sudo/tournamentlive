@@ -1,18 +1,26 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { MessageSquarePlus, Star } from "lucide-react";
 import { SectionTitle } from "../components/SectionTitle";
 import { TestimonialCard } from "../components/TestimonialCard";
-import { TESTIMONIALS } from "../data/content";
+import { supabase } from "../../../lib/supabaseClient";
+import { useAuth } from "../../../contexts/AuthContext";
 
+type Review={id:string;author_name:string;author_role:string;message:string;rating:number};
+const input="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-background)] p-3 text-sm";
 export function Testimonials() {
-  return (
-    <section className="bg-[color:color-mix(in_srgb,var(--color-surface-alt)_40%,transparent)] px-6 py-24">
-      <div className="mx-auto max-w-6xl">
-        <SectionTitle eyebrow="Testimonials" title="Organizers who switched and stayed" />
-        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-3">
-          {TESTIMONIALS.map((t, i) => (
-            <TestimonialCard key={t.authorName} testimonial={t} index={i} />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+  const {user,profile,isLoading}=useAuth();
+  const [reviews,setReviews]=useState<Review[]>([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false);
+  const [show,setShow]=useState(false),[name,setName]=useState(""),[role,setRole]=useState(""),[message,setMessage]=useState(""),[rating,setRating]=useState(5),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState("");
+  useEffect(()=>{let alive=true;const load=async()=>{const {data,error}=await supabase.from("marketing_reviews").select("id,author_name,author_role,message,rating").eq("status","published").order("created_at",{ascending:false}).limit(12);if(alive){setLoading(false);setLoadError(!!error);if(!error)setReviews(data??[]);}};void load();const t=window.setInterval(load,30000);return()=>{alive=false;window.clearInterval(t);};},[]);
+  useEffect(()=>{if(profile?.full_name)setName(profile.full_name);},[profile?.full_name]);
+  async function submit(e:React.FormEvent){e.preventDefault();if(busy||!consent)return;setBusy(true);setFeedback("");try{const {error}=await supabase.from("marketing_reviews").insert({author_name:name.trim(),author_role:role.trim(),message:message.trim(),rating});if(error){setFeedback(error.code==="23505"?"You have already submitted a review. Contact support to update it.":error.message);return;}setFeedback("Thank you! Your review was submitted and will appear after approval.");setMessage("");setConsent(false);setShow(false);}finally{setBusy(false);}}
+  return <section id="testimonials" className="bg-[color:color-mix(in_srgb,var(--color-surface-alt)_40%,transparent)] px-4 py-12 sm:px-6 sm:py-20"><div className="mx-auto max-w-6xl">
+    <SectionTitle eyebrow="Testimonials" title="What organizers say" subtitle="Real experiences from the Scorio community."/>
+    {loading?<p className="mt-6 text-center text-sm text-[var(--color-muted)]">Loading reviews…</p>:loadError?<p className="mt-6 text-center text-sm text-[var(--color-muted)]">Reviews are temporarily unavailable.</p>:reviews.length?<div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{reviews.map((r,i)=><TestimonialCard key={r.id} index={i} testimonial={{authorName:r.author_name,authorRole:r.author_role,message:r.message,rating:r.rating,avatarInitial:r.author_name[0].toUpperCase()}}/>)}</div>:<p className="mt-6 text-center text-sm text-[var(--color-muted)]">Be the first to share your experience.</p>}
+    <div className="mt-6 text-center"><button onClick={()=>{setShow(!show);setFeedback("");}} aria-expanded={show} className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-sm font-semibold"><MessageSquarePlus size={18}/> {show?"Close review form":"Write a review"}</button></div>
+    {show&&<div className="mx-auto mt-5 max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      {isLoading?<p>Checking your account…</p>:!user?<div className="space-y-3"><p className="text-sm">Sign in to your Scorio account to share your experience.</p><Link to="/login" state={{from:"/"}} className="inline-block rounded-lg bg-[var(--color-primary)] px-4 py-2 font-semibold text-[var(--color-on-primary)]">Sign in</Link></div>:profile?.status!=="active"?<p className="text-sm">An active Scorio account is required.</p>:<form onSubmit={submit} className="space-y-4"><h3 className="text-lg font-bold">Share your experience</h3><label className="block text-sm">Name<input className={input} required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label><label className="block text-sm">Role / tournament<input className={input} required minLength={2} maxLength={120} value={role} onChange={e=>setRole(e.target.value)} placeholder="e.g. Organizer, Summer Cup"/></label><div><p className="mb-1 text-sm">Rating</p><div className="flex gap-1" role="group" aria-label="Rating">{[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={`${n} stars`} aria-pressed={rating===n} onClick={()=>setRating(n)} className="p-1 text-amber-500"><Star size={25} fill={n<=rating?"currentColor":"none"}/></button>)}</div></div><label className="block text-sm">Your review<textarea className={input} required rows={4} minLength={15} maxLength={700} value={message} onChange={e=>setMessage(e.target.value)}/></label><label className="flex items-start gap-2 text-xs text-[var(--color-muted)]"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>I agree that my name, role, rating and review may be published after moderation.</label><button disabled={busy||!consent} className="rounded-lg bg-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50">{busy?"Submitting…":"Submit review"}</button></form>}
+    </div>}{feedback&&<p role="status" className="mx-auto mt-4 max-w-xl rounded-lg border border-[var(--color-border)] p-3 text-center text-sm">{feedback}</p>}
+  </div></section>;
 }

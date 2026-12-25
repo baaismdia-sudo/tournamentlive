@@ -1,3 +1,4 @@
+import MarketingReviewsPanel from "./MarketingReviewsPanel";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -92,8 +93,9 @@ export default function AdminTestimonialsPage() {
   return (
     <>
       <title>Testimonials · Scorio Admin</title>
+      <MarketingReviewsPanel />
       {toast && <div className="fixed right-4 top-4 z-50 rounded-lg bg-[var(--color-heading)] px-4 py-2 text-sm text-[var(--color-background)] shadow-lg">{toast}</div>}
-      <AdminDataTable title="Testimonials" description="Fan and participant testimonials submitted across every tournament." columns={columns} rows={rows} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage} emptyLabel="No testimonials found" />
+      <AdminDataTable title="Tournament testimonials" description="Fan and participant testimonials submitted across every tournament." columns={columns} rows={rows} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage} emptyLabel="No testimonials found" />
     </>
   );
 }

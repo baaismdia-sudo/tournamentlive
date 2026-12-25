@@ -2,40 +2,32 @@ import { ArrowRight, Play, Code2, Zap, Goal, CircleDot, Gamepad2, Users, Swords,
 import { Button } from "../components/Button";
 import "./Hero.css";
 
-// An illustrative product mock-up, not a live ISL score feed.
-const SEASON = "2026–27";
-const clubs = {
-  kbfc: { name: "Kerala Blasters FC", short: "KBFC", color: "#FFD43B" },
-  mbsg: { name: "Mohun Bagan SG", short: "MBSG", color: "#24B67A" },
-  bfc: { name: "Bengaluru FC", short: "BFC", color: "#4DA3FF" },
-  mcfc: { name: "Mumbai City FC", short: "MCFC", color: "#72C7F1" },
-  fcg: { name: "FC Goa", short: "FCG", color: "#FF8D48" },
-  ebfc: { name: "East Bengal FC", short: "EBFC", color: "#F96E60" },
-};
-type Club = (typeof clubs)[keyof typeof clubs];
+import { useMarketingDemo, type DemoClub as Club, type DemoConfig } from "../hooks/marketingDemo";
 function TeamMark({ club }: { club: Club }) {
   return <span className="scorio-hero-crest" style={{ color: club.color }}><Shield aria-hidden="true"/><b>{club.short}</b></span>;
 }
-function DemoScore() {
+function DemoScore({demo}:{demo:DemoConfig}) {
+  const m=demo.matches[0], home=demo.clubs[m.home],away=demo.clubs[m.away];
   return <div className="scorio-hero-demo-score">
-    <div className="scorio-hero-demo-team"><TeamMark club={clubs.kbfc}/><span>{clubs.kbfc.name}</span></div>
-    <div className="scorio-hero-demo-result"><span className="scorio-hero-live">● DEMO LIVE</span><strong>2 – 1</strong><small>Second half · 67′</small></div>
-    <div className="scorio-hero-demo-team"><TeamMark club={clubs.mbsg}/><span>{clubs.mbsg.name}</span></div>
+    <div className="scorio-hero-demo-team"><TeamMark club={home}/><span>{home.name}</span></div>
+    <div className="scorio-hero-demo-result"><span className="scorio-hero-live">● DEMO</span><strong>{m.score}</strong><small>{m.detail}</small></div>
+    <div className="scorio-hero-demo-team"><TeamMark club={away}/><span>{away.name}</span></div>
   </div>;
 }
-function DemoHeader({mobile=false}: {mobile?:boolean}) {
-  return <div className="scorio-hero-demo-header"><div><strong>ISL <span>{SEASON}</span></strong><small>Indian Super League</small></div>{mobile?<Menu size={14}/>:<div className="scorio-hero-demo-nav">Home <span>Fixtures</span><span>Standings</span><span>Teams</span></div>}</div>;
+function DemoHeader({demo,mobile=false}: {demo:DemoConfig;mobile?:boolean}) {
+  return <div className="scorio-hero-demo-header"><div><strong>{demo.shortTitle} <span>{demo.season}</span></strong><small>{demo.title}</small></div>{mobile?<Menu size={14}/>:<div className="scorio-hero-demo-nav">Home <span>Fixtures</span><span>Standings</span><span>Teams</span></div>}</div>;
 }
 function ProductPreview() {
-  return <div className="scorio-hero-preview" role="img" aria-label="Illustrative Scorio tournament website preview featuring Indian Super League 2026–27 teams Kerala Blasters FC and Mohun Bagan SG. Sample scores, fixtures and standings, not actual match data.">
+  const demo=useMarketingDemo();
+  return <div className="scorio-hero-preview" role="img" aria-label={`Demo tournament website preview: ${demo.title} ${demo.season}. Sample scores and standings.`}>
     <div className="scorio-hero-devices" aria-hidden="true">
-      <div className="scorio-hero-laptop"><div className="scorio-hero-laptop-screen"><DemoHeader/><DemoScore/><div className="scorio-hero-demo-panels">
-        <div className="scorio-hero-demo-panel"><h3>Fixtures <span>Standings</span></h3>{[[clubs.kbfc,clubs.mbsg,"2 : 1"],[clubs.bfc,clubs.mcfc,"17:30"],[clubs.fcg,clubs.ebfc,"19:30"]].map(([home,away,score],i)=><div className="scorio-hero-fixture" key={i}><span>{(home as Club).short}</span><strong>{score as string}</strong><span>{(away as Club).short}</span></div>)}</div>
-        <div className="scorio-hero-demo-panel"><h3>Standings <span>Sample</span></h3><div className="scorio-hero-standing scorio-hero-standing-head"><span>Club</span><span>P</span><span>Pts</span></div>{[[clubs.kbfc,3,7],[clubs.mbsg,3,6],[clubs.bfc,3,4],[clubs.fcg,3,3]].map(([club,p,pts],i)=><div className="scorio-hero-standing" key={i}><span>{i+1} {(club as Club).short}</span><span>{p as number}</span><strong>{pts as number}</strong></div>)}</div>
+      <div className="scorio-hero-laptop"><div className="scorio-hero-laptop-screen"><DemoHeader demo={demo}/><DemoScore demo={demo}/><div className="scorio-hero-demo-panels">
+        <div className="scorio-hero-demo-panel"><h3>Fixtures <span>Standings</span></h3>{demo.matches.map((m,i)=><div className="scorio-hero-fixture" key={i}><span>{demo.clubs[m.home].short}</span><strong>{m.score}</strong><span>{demo.clubs[m.away].short}</span></div>)}</div>
+        <div className="scorio-hero-demo-panel"><h3>Standings <span>Sample</span></h3><div className="scorio-hero-standing scorio-hero-standing-head"><span>Club</span><span>P</span><span>Pts</span></div>{demo.clubs.map((club,i)=>({club,...demo.standings[i]})).sort((a,b)=>b.points-a.points).slice(0,4).map(({club,played,points},i)=><div className="scorio-hero-standing" key={i}><span>{i+1} {club.short}</span><span>{played}</span><strong>{points}</strong></div>)}</div>
       </div></div><div className="scorio-hero-laptop-base"/></div>
-      <div className="scorio-hero-phone"><div className="scorio-hero-phone-screen"><DemoHeader mobile/><DemoScore/><div className="scorio-hero-phone-tabs">Timeline <span>Lineups</span><span>Stats</span></div><div className="scorio-hero-timeline">{[["67′","Goal","KBFC"],["58′","Yellow card","MBSG"],["41′","Goal","MBSG"],["23′","Goal","KBFC"]].map(([time,event,team])=><div key={time}><span>{time}</span><i className={event==="Yellow card"?"yellow":""}/><p><b>{event}</b><small>{team}</small></p></div>)}</div></div></div>
+      <div className="scorio-hero-phone"><div className="scorio-hero-phone-screen"><DemoHeader demo={demo} mobile/><DemoScore demo={demo}/><div className="scorio-hero-phone-tabs">Timeline <span>Lineups</span><span>Stats</span></div><div className="scorio-hero-timeline">{demo.matches.map((m,i)=><div key={i}><span>{i+1}</span><i/><p><b>{demo.clubs[m.home].short} · {demo.clubs[m.away].short}</b><small>{m.score} · {m.detail}</small></p></div>)}</div></div></div>
     </div>
-    <p className="scorio-hero-demo-caption">Illustrative demo · Scores and fixtures are sample data, not official ISL coverage.</p>
+    
   </div>;
 }
 const sports = [{name:"Football",icon:Goal},{name:"Cricket",icon:Flag},{name:"Volleyball",icon:CircleDot},{name:"Kabaddi",icon:Users},{name:"Badminton",icon:Swords},{name:"eFootball",icon:Gamepad2}];
