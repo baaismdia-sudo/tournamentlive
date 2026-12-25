@@ -21,7 +21,7 @@ export function useOrganizerTournaments() {
   const [params, setParams] = useSearchParams();
   const requestedId = params.get("tournament");
   const selectedId = tournaments.some(t => t.id === requestedId) ? requestedId! : localId;
-  const setSelectedId = (id: string) => { setLocalId(id); if (requestedId) setParams(p => { const next = new URLSearchParams(p); next.set("tournament",id); return next; },{replace:true}); };
+  const setSelectedId = (id: string) => { setLocalId(id); setParams(p => { const next = new URLSearchParams(p); next.set("tournament",id); return next; },{replace:true}); };
   const [revision,setRevision]=useState(0);
   const [error,setError] = useState<string|null>(null);
   const [isLoading, setIsLoading] = useState(true);

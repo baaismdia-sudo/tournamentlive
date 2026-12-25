@@ -66,7 +66,7 @@ export default function DashboardHomePage() {
   const shortcuts=[
     {label:"Fixtures",sub:"Schedule rounds",icon:CalendarDays,to:link("/dashboard/fixtures")},
     {label:"Points table",sub:"League standings",icon:BarChart3,to:link("/dashboard/points-table")},
-    {label:"Website builder",sub:"Customize your site",icon:Globe2,to:link("/dashboard/website")},
+    {label:"Website Studio",sub:"Customize your site",icon:Globe2,to:link("/dashboard/website")},
     {label:"Analytics",sub:"Website traffic",icon:Activity,to:link("/dashboard/analytics")},
   ];
   return <div className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6 xl:p-8">

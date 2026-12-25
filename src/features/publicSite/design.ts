@@ -2,6 +2,7 @@ import type { SiteTheme } from "./hooks/useTournamentSite";
 
 export type PresetId = "elite" | "classic" | "arena" | "minimal";
 export type DesignOptions = {
+  studio?: StudioOptions;
   preset?: PresetId;
   card_style?: "rounded" | "sharp" | "soft";
   hero_style?: "split" | "banner" | "compact";
@@ -45,10 +46,10 @@ export function presetTheme(id: PresetId): SiteTheme {
 export const SECTION_LABELS: Record<string, string> = {
   hero: "Hero banner", quick_stats: "Tournament overview", live_matches: "Live scores", upcoming_matches: "Upcoming fixtures",
   standings: "Standings", latest_results: "Latest results", featured_teams: "Teams", leaders: "Player leaders",
-  featured_players: "Players", rounds: "Tournament rounds", news: "Latest news", gallery: "Gallery", sponsors: "Sponsors", streams: "Live streams",
+  featured_players: "Players", rounds: "Tournament rounds", news: "Latest news", gallery: "Gallery", sponsors: "Sponsors", streams: "Live streams", announcement: "Announcement", custom_content: "Custom content",
 };
-export type HomepageSection = { key: string; visible: boolean };
-export const DEFAULT_SECTIONS = Object.keys(SECTION_LABELS).map(key => ({ key, visible: true }));
+export type HomepageSection = { key: string; visible: boolean; title?: string; description?: string; image_url?: string };
+export const DEFAULT_SECTIONS = Object.keys(SECTION_LABELS).map(key => ({ key, visible: !["announcement","custom_content"].includes(key) }));
 export function resolveSections(value: unknown): HomepageSection[] {
   if (!Array.isArray(value) || !value.length) return DEFAULT_SECTIONS.map(s => ({...s}));
   const oldDefault = ["hero","quick_stats","live_matches","upcoming_matches","latest_results","featured_teams","featured_players","sponsors","news","gallery"];
@@ -57,9 +58,52 @@ export function resolveSections(value: unknown): HomepageSection[] {
   const rows: HomepageSection[] = [];
   for (const item of value) {
     if (!item || typeof item.key !== "string" || !Object.prototype.hasOwnProperty.call(SECTION_LABELS, item.key) || seen.has(item.key)) continue;
-    seen.add(item.key); rows.push({key:item.key, visible:item.visible !== false});
+    seen.add(item.key); rows.push({key:item.key, visible:item.visible !== false,title:cleanText(item.title,120),description:cleanText(item.description,3000),image_url:safeImageUrl(item.image_url)});
   }
   return [...rows, ...DEFAULT_SECTIONS.filter(s => !seen.has(s.key)).map(s=>({...s}))];
 }
 
 export function isTournamentArchive(t:{status:string;rental_ends_at?:string|null},now=Date.now()){return t.status==="archived"||Boolean(t.rental_ends_at&&new Date(t.rental_ends_at).getTime()<=now);}
+
+export const PUBLIC_PAGES = [
+  ["home","Home"],["live","Live Scores"],["fixtures","Fixtures"],["results","Results"],["points-table","Points Table"],["teams","Teams"],["players","Players"],["statistics","Statistics"],["gallery","Gallery"],["sponsors","Sponsors"],["news","News"],["about","About"],["contact","Contact"]
+] as const;
+export type StudioNav = {key:string;label:string;visible:boolean};
+export type StudioPage = {title?:string;intro?:string};
+export type StudioOptions = {
+  logo_url?:string; favicon_url?:string; share_image_url?:string;
+  announcement?:string; centered?:boolean; sticky?:boolean; show_search?:boolean; show_live?:boolean;
+  navigation?:StudioNav[]; pages?:Record<string,StudioPage>;
+  footer_description?:string; footer_competition?:boolean; footer_tournament?:boolean;
+  footer_links?:{label:string;url:string}[]; about_body?:string; contact_email?:string;
+};
+function cleanText(value:unknown, max:number) { return typeof value==="string"?value.slice(0,max):undefined; }
+export function getStudio(theme?:Partial<SiteTheme>|null):StudioOptions {
+  const s=theme?.design_options?.studio;
+  if(!s || typeof s!=="object" || Array.isArray(s))return {};
+  const result:StudioOptions={};
+  for(const key of ["logo_url","favicon_url","share_image_url","announcement","footer_description","about_body","contact_email"] as const){
+    if(typeof s[key]==="string")result[key]=s[key]!.slice(0,key==="about_body"?12000:3000);
+  }
+  for(const key of ["centered","sticky","show_search","show_live","footer_competition","footer_tournament"] as const)if(typeof s[key]==="boolean")result[key]=s[key];
+  if(Array.isArray(s.navigation))result.navigation=s.navigation.filter(r=>r&&typeof r.key==="string"&&typeof r.label==="string").slice(0,30);
+  if(Array.isArray(s.footer_links))result.footer_links=s.footer_links.filter(r=>r&&typeof r.label==="string"&&typeof r.url==="string").slice(0,12);
+  if(s.pages&&typeof s.pages==="object"){result.pages={};for(const [key] of PUBLIC_PAGES){const page=s.pages[key];if(page&&typeof page==="object")result.pages[key]={title:cleanText(page.title,120),intro:cleanText(page.intro,3000)};}}
+  return result;
+}
+export function getStudioNav(theme?:Partial<SiteTheme>|null):StudioNav[] {
+  const rows=getStudio(theme).navigation;
+  const defaults=PUBLIC_PAGES.map(([key,label])=>({key,label,visible:!["about","contact"].includes(key)}));
+  if(!Array.isArray(rows))return defaults;
+  const valid:StudioNav[]=[];
+  for(const row of rows){
+    const d=defaults.find(x=>x.key===row?.key);
+    if(d&&!valid.some(x=>x.key===d.key))valid.push({...d,label:cleanText(row.label,50)?.trim()||d.label,visible:d.key==="home"||row.visible!==false});
+  }
+  return [...valid,...defaults.filter(d=>!valid.some(x=>x.key===d.key))];
+}
+export function publicPageUrl(slug:string,key:string) {return `/tournament/${slug}${key==="home"?"":"/"+key}`;}
+export function getFooterLinks(theme?:Partial<SiteTheme>|null) {
+  const rows=getStudio(theme).footer_links;
+  return Array.isArray(rows)?rows.slice(0,12).flatMap(row=>{const url=safeImageUrl(row?.url);const label=cleanText(row?.label,60)?.trim();return url&&label?[{label,url}]:[];}):[];
+}

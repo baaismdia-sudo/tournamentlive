@@ -44,7 +44,7 @@ export const ORGANIZER_SIDEBAR_GROUPS: SidebarGroup[] = [
   {
     title: "Website",
     items: [
-      { label: "Website Builder", to: "/dashboard/website", icon: Globe },
+      { label: "Website Studio", to: "/dashboard/website", icon: Globe },
       { label: "Advanced Branding", to: "/dashboard/branding", icon: Paintbrush },
       { label: "Custom Pages", to: "/dashboard/pages", icon: FileText },
       { label: "Navigation", to: "/dashboard/navigation", icon: Navigation },

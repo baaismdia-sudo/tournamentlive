@@ -7,24 +7,11 @@ import { PageLoader } from "../components/ui/LoadingSpinner";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Seo } from "../components/seo/Seo";
 import { FloatingWhatsAppButton } from "../pages/publicSite/ContactPage";
-import { getDesign, isTournamentArchive } from "../features/publicSite/design";
+import { getDesign, getStudio, getStudioNav, getFooterLinks, publicPageUrl, safeImageUrl, isTournamentArchive } from "../features/publicSite/design";
 import "../features/publicSite/premium.css";
 import { supabase } from "../lib/supabaseClient";
 
 type NavigationLink = { label: string; to: string; external?: boolean };
-const NAV_ITEMS = (slug: string): NavigationLink[] => [
-  { label: "Home", to: `/tournament/${slug}` },
-  { label: "Live Scores", to: `/tournament/${slug}/live` },
-  { label: "Fixtures", to: `/tournament/${slug}/fixtures` },
-  { label: "Results", to: `/tournament/${slug}/results` },
-  { label: "Points Table", to: `/tournament/${slug}/points-table` },
-  { label: "Teams", to: `/tournament/${slug}/teams` },
-  { label: "Players", to: `/tournament/${slug}/players` },
-  { label: "Statistics", to: `/tournament/${slug}/statistics` },
-  { label: "Gallery", to: `/tournament/${slug}/gallery` },
-  { label: "Sponsors", to: `/tournament/${slug}/sponsors` },
-  { label: "News", to: `/tournament/${slug}/news` },
-];
 
 export default function PublicSiteLayout() {
   const { tournament, theme, siteSettings, seo, isLoading, notFound } = useTournamentSite();
@@ -80,6 +67,13 @@ export default function PublicSiteLayout() {
     supabase.from("tournament_settings").select("contact_phone").eq("tournament_id", tournament.id).single().then(({ data }) => setContactPhone(data?.contact_phone ?? null));
   }, [tournament]);
 
+  const studio=getStudio(theme);
+  const favicon=safeImageUrl(studio.favicon_url)||safeImageUrl(siteSettings?.favicon_url);
+  useEffect(()=>{
+    if(!favicon)return;
+    const link=document.createElement("link");link.rel="icon";link.href=favicon;document.head.appendChild(link);
+    return ()=>{link.remove();};
+  },[favicon]);
   if (isLoading) return <PageLoader label="Loading tournament site..." />;
   if (notFound || !tournament) {
     return (
@@ -100,21 +94,25 @@ export default function PublicSiteLayout() {
 
   const design = getDesign(theme);
   const archived=isTournamentArchive(tournament);
-  const navItems = NAV_ITEMS(tournament.slug).filter(item => (item.label !== "Sponsors" || siteSettings?.show_sponsors !== false) && (item.label !== "Gallery" || siteSettings?.show_gallery !== false) && (item.label !== "News" || siteSettings?.show_news !== false)).concat(customLinks?.tournamentId === tournament.id ? customLinks.links : []);
+  const logo=safeImageUrl(studio.logo_url)||tournament.logo_url;
+  const navItems:NavigationLink[] = getStudioNav(theme).filter(item=>item.visible && (item.key!=="sponsors"||siteSettings?.show_sponsors!==false)&&(item.key!=="gallery"||siteSettings?.show_gallery!==false)&&(item.key!=="news"||siteSettings?.show_news!==false)).map(item=>({label:item.label,to:publicPageUrl(tournament.slug,item.key)})).concat(customLinks?.tournamentId===tournament.id?customLinks.links:[]);
+  const footerLinks=getFooterLinks(theme);
+  const footerGroup=(keys:string[])=>navItems.filter(i=>!i.external&&keys.some(key=>i.to===publicPageUrl(tournament.slug,key)));
   return (
     <div style={cssVars} data-public-theme={mode} data-preset={design.preset} data-layout={design.page_layout} data-width={design.content_width} data-card-style={design.card_style} data-nav-style={design.nav_style} className="scorio-public min-h-screen bg-[var(--color-background)] font-body">
       <Seo
         title={seo?.meta_title ?? tournament.name}
         description={seo?.meta_description ?? tournament.description ?? `Live scores, fixtures, and results for ${tournament.name}`}
         path={location.pathname}
-        imageUrl={seo?.og_image_url ?? tournament.cover_image_url ?? undefined}
+        imageUrl={safeImageUrl(studio.share_image_url) ?? seo?.og_image_url ?? tournament.cover_image_url ?? undefined}
       />
 
-      <header className="sp-site-header sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+      <header className={`sp-site-header ${studio.sticky===false?"relative":"sticky top-0"} z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]`}>
+        {studio.announcement&&<div className="bg-[var(--color-primary)] px-4 py-2 text-center text-xs font-semibold text-[var(--color-on-primary)]">{studio.announcement}</div>}
         <div className="sp-shell mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to={`/tournament/${tournament.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
-            {tournament.logo_url ? (
-              <img src={tournament.logo_url} alt={tournament.name} className="h-11 w-11 shrink-0 rounded-lg object-contain" loading="lazy" />
+          <Link to={`/tournament/${tournament.slug}`} className={`flex min-w-0 flex-1 items-center gap-3 ${studio.centered?"justify-center":""}`}>
+            {logo ? (
+              <img src={logo} alt={tournament.name} className="h-11 w-11 shrink-0 rounded-lg object-contain" loading="lazy" />
             ) : (
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]"><Trophy size={23}/></span>
             )}
@@ -122,10 +120,10 @@ export default function PublicSiteLayout() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link to={`/tournament/${tournament.slug}/live`} className="sp-header-live hidden sm:flex"><Radio size={15}/> {archived?"Score archive":"Live scores"}</Link>
-            <Link to={`/tournament/${tournament.slug}/search`} aria-label="Search" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
+            {studio.show_live!==false&&<Link to={`/tournament/${tournament.slug}/live`} className="sp-header-live hidden sm:flex"><Radio size={15}/> {archived?"Score archive":"Live scores"}</Link>}
+            {studio.show_search!==false&&<Link to={`/tournament/${tournament.slug}/search`} aria-label="Search" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               <Search size={18} />
-            </Link>
+            </Link>}
             {theme?.dark_mode_enabled !== false && <button onClick={toggleMode} aria-label="Toggle dark mode" className="rounded-lg p-2 text-[var(--color-muted)] hover:bg-[var(--color-surface-secondary)]">
               {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>}
@@ -168,8 +166,8 @@ export default function PublicSiteLayout() {
 
       <footer className="sp-footer border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">
         <div className="sp-shell mx-auto max-w-7xl">
-          <div className="sp-footer-grid"><div className="sp-footer-brand"><span className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]">{tournament.logo_url?<img src={tournament.logo_url} alt="" className="h-10 w-10 object-contain"/>:<Trophy size={24}/>}</span><p className="font-heading text-xl font-bold text-[var(--color-heading)]">{siteSettings?.site_title||tournament.name}</p><p className="text-sm text-[var(--color-muted)]">{siteSettings?.tagline || [tournament.sport,tournament.season].filter(Boolean).join(" · ")}</p></div>
-          <div><h3>Competition</h3>{navItems.filter(i=>["Live Scores","Fixtures","Results","Points Table","Teams","Players","Statistics"].includes(i.label)).map(i=><Link key={i.to} to={i.to}>{archived&&i.label==="Live Scores"?"Score archive":i.label}</Link>)}</div><div><h3>Tournament</h3>{navItems.filter(i=>["News","Gallery","Sponsors"].includes(i.label)).map(i=><Link key={i.to} to={i.to}>{i.label}</Link>)}<Link to={`/tournament/${tournament.slug}/about`}>About</Link><Link to={`/tournament/${tournament.slug}/contact`}>Contact</Link></div></div>
+          <div className="sp-footer-grid"><div className="sp-footer-brand"><span className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]">{logo?<img src={logo} alt="" className="h-10 w-10 object-contain"/>:<Trophy size={24}/>}</span><p className="font-heading text-xl font-bold text-[var(--color-heading)]">{siteSettings?.site_title||tournament.name}</p><p className="text-sm text-[var(--color-muted)]">{studio.footer_description || siteSettings?.tagline || [tournament.sport,tournament.season].filter(Boolean).join(" · ")}</p></div>
+          {studio.footer_competition!==false&&<div><h3>Competition</h3>{footerGroup(["live","fixtures","results","points-table","teams","players","statistics"]).map(i=><Link key={i.to} to={i.to}>{archived&&i.to===publicPageUrl(tournament.slug,"live")?"Score archive":i.label}</Link>)}</div>}{studio.footer_tournament!==false&&<div><h3>Tournament</h3>{footerGroup(["news","gallery","sponsors"]).map(i=><Link key={i.to} to={i.to}>{i.label}</Link>)}<Link to={`/tournament/${tournament.slug}/about`}>About</Link><Link to={`/tournament/${tournament.slug}/contact`}>Contact</Link></div>}{footerLinks.length>0&&<div><h3>Connect</h3>{footerLinks.map((i,index)=><a key={index} href={i.url} target="_blank" rel="noopener noreferrer">{i.label}</a>)}</div>}</div>
           <div className="sp-footer-bottom"><span>{siteSettings?.footer_text || `© ${new Date().getFullYear()} ${tournament.name}. Powered by Scorio.`}</span><span><Link to={`/tournament/${tournament.slug}/privacy`}>Privacy</Link> · <Link to={`/tournament/${tournament.slug}/terms`}>Terms</Link></span></div>
         </div>
       </footer>

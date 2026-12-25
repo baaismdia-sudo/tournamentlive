@@ -1,13 +1,14 @@
+import { getStudio } from "../../features/publicSite/design";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
 import { SectionHeading } from "../../features/publicSite/components/FadeInSection";
 
 export default function AboutPage() {
-  const { tournament } = useSiteContext();
+  const { tournament, theme } = useSiteContext();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <SectionHeading title={`About ${tournament.name}`} />
       <div className="space-y-4 text-sm leading-relaxed text-[var(--color-text)]">
-        <p>{tournament.description || `${tournament.name} is a ${tournament.sport} tournament${tournament.season ? ` for the ${tournament.season} season` : ""}, organized and run on Scorio.`}</p>
+        <p className="whitespace-pre-wrap">{getStudio(theme).about_body || tournament.description || `${tournament.name} is a ${tournament.sport} tournament${tournament.season ? ` for the ${tournament.season} season` : ""}, organized and run on Scorio.`}</p>
         {tournament.starts_at && (
           <p>
             The tournament {new Date(tournament.starts_at) > new Date() ? "starts" : "started"} on{" "}
@@ -16,11 +17,7 @@ export default function AboutPage() {
           </p>
         )}
       </div>
-      <p className="text-xs text-[var(--color-muted)]">
-        Richer About-page content (organizer history, mission, vision as distinct editable fields) is a Website
-        Builder content field not yet in the schema — this page currently renders from the tournament's own
-        description rather than separate placeholder text.
-      </p>
+
     </div>
   );
 }

@@ -30,7 +30,7 @@ const QUICK_LINKS = [
   { label: "Players", to: "/dashboard/players", icon: User },
   { label: "Matches", to: "/dashboard/matches", icon: Swords },
   { label: "Live Scores", to: "/dashboard/live-scores", icon: Radio },
-  { label: "Website Builder", to: "/dashboard/website", icon: Globe },
+  { label: "Website Studio", to: "/dashboard/website", icon: Globe },
   { label: "Custom Domain", to: "/dashboard/domain", icon: Link2 },
   { label: "Sponsors", to: "/dashboard/sponsors", icon: Handshake },
   { label: "Gallery", to: "/dashboard/gallery", icon: Image },

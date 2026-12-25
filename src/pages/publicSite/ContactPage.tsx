@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Mail, Phone } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
+import { getStudio } from "../../features/publicSite/design";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
 import { SectionHeading } from "../../features/publicSite/components/FadeInSection";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
@@ -17,7 +18,8 @@ const CATEGORIES = [
 ];
 
 export default function ContactPage() {
-  const { tournament } = useSiteContext();
+  const { tournament, theme } = useSiteContext();
+  const email=getStudio(theme).contact_email;
   const [form, setForm] = useState({ name: "", email: "", phone: "", category: "general", subject: "", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -87,7 +89,7 @@ export default function ContactPage() {
       )}
 
       <div className="flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
-        <a href="mailto:hello@scorio.app" className="flex items-center gap-1.5 hover:text-[var(--color-primary-ink)]"><Mail size={14} /> hello@scorio.app</a>
+        <a href={"mailto:"+(email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"hello@scorio.app")} className="flex items-center gap-1.5 hover:text-[var(--color-primary-ink)]"><Mail size={14} /> {email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"hello@scorio.app"}</a>
       </div>
     </div>
   );

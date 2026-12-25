@@ -108,3 +108,7 @@
 .sp-footer-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:20px;color:var(--color-muted);font-size:12px}
 .sp-content>div:not(.sp-home)>.font-heading{letter-spacing:-.02em;}
 @media(max-width:640px){.sp-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.sp-footer-brand{grid-column:1/-1}}
+
+/* Website Studio extends the existing public site footer without changing default layouts. */
+.sp-footer-grid:has(>div:nth-child(4)){grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}.sp-footer-grid>div>span{display:block;font-size:13px;color:var(--color-muted);margin-top:8px}.sp-footer-grid a{overflow-wrap:anywhere}
+@media(max-width:640px){.sp-footer-grid:has(>div:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}

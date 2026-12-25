@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {resolveSections, DEFAULT_SECTIONS, getStudioNav, getFooterLinks, presetTheme, isTournamentArchive, getStudio} from '../src/features/publicSite/design.ts';
+const theme=presetTheme('elite');
+theme.design_options.studio={navigation:[{key:'teams',label:'Clubs',visible:true},{key:'home',label:'Start',visible:false}],footer_links:[{label:'Club',url:'https://example.com'},{label:'unsafe',url:'javascript:alert(1)'}]};
+assert.equal(getStudioNav(theme)[0].label,'Clubs');
+assert.equal(getStudioNav(theme)[1].visible,true);
+assert.equal(getFooterLinks(theme).length,1);
+assert.equal(resolveSections([{key:'hero',visible:true,title:'Finals'}])[0].title,'Finals');
+assert.equal(DEFAULT_SECTIONS.find(x=>x.key==='announcement').visible,false);
+assert.equal(isTournamentArchive({status:'archived'}),true);
+assert.deepEqual(getStudio(presetTheme('elite')),{});
+assert.equal(getStudio({design_options:{studio:{announcement:{invalid:true}}}}).announcement,undefined);
+console.log('Website Studio design checks passed');
