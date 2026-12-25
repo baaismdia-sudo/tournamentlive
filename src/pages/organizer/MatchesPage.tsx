@@ -11,7 +11,7 @@ import { QrCodeButton } from "../../features/shared/components/QrCodeButton";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
 import { EmptyState } from "../../features/admin/components/EmptyState";
 import { Swords, Gamepad2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useScoringPermission } from "../../features/live/hooks/useScoringPermission";
 import { getErrorMessage } from "../../lib/errors";
 
@@ -45,6 +45,8 @@ const PAGE_SIZE = 15;
 
 export default function MatchesPage() {
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  const [params,setParams]=useSearchParams();
+  const statusFilter=params.get("matchStatus")==="scheduled"?"scheduled":null;
   const { allowed: canScore } = useScoringPermission(selectedId);
   const [teams, setTeams] = useState<TeamOption[]>([]);
   const [venues, setVenues] = useState<VenueOption[]>([]);
@@ -73,7 +75,9 @@ export default function MatchesPage() {
     setIsLoading(true);
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    const { data, error: fetchError, count } = await supabase.from("matches").select("*", { count: "exact" }).eq("tournament_id", selectedId).order("scheduled_at", { ascending: true }).range(from, to);
+    let query=supabase.from("matches").select("*", {count:"exact"}).eq("tournament_id",selectedId);
+    if(statusFilter)query=query.eq("status",statusFilter);
+    const {data,error:fetchError,count}=await query.order("scheduled_at",{ascending:true}).range(from,to);
     if (fetchError) setError(fetchError.message);
     else {
       setRows((data ?? []) as Match[]);
@@ -83,7 +87,7 @@ export default function MatchesPage() {
   };
 
   useEffect(() => { load(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, page]);
+  }, [selectedId, page, statusFilter]);
 
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "TBD";
 
@@ -186,6 +190,7 @@ export default function MatchesPage() {
       <title>Matches · Scorio</title>
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
         <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={(id) => { setPage(1); setSelectedId(id); }} />
+        {statusFilter&&<button className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold" onClick={()=>{setPage(1);setParams(p=>{const next=new URLSearchParams(p);next.delete("matchStatus");return next;});}}>Upcoming only · Show all</button>}
         <ExportMenu rows={rows.map((m) => ({ home: teamName(m.home_team_id), away: teamName(m.away_team_id), venue: m.venue, scheduled_at: m.scheduled_at, status: m.status, home_score: m.home_score, away_score: m.away_score }))} filenameBase="matches-export" pdfTitle="Matches" />
       </div>
       <AdminDataTable

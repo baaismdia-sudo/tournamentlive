@@ -13,11 +13,11 @@ export default function OrganizerLayout() {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 
-  const breadcrumb = ORGANIZER_SIDEBAR_GROUPS.flatMap((g) => g.items).find((item) => item.to === location.pathname);
+  const breadcrumb = ORGANIZER_SIDEBAR_GROUPS.flatMap((g) => g.items).find((item) => item.to === location.pathname) ?? ORGANIZER_SIDEBAR_GROUPS.flatMap(g=>g.items).find(item=>item.to!=="/dashboard"&&location.pathname.startsWith(item.to+"/"));
 
   return (
     <div className="flex min-h-screen bg-[var(--color-background)]">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col self-start border-r border-[var(--color-border)] bg-[var(--color-surface)] lg:flex">
         <SidebarContent />
       </aside>
 

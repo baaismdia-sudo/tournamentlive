@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useOrganizerTournaments } from "../../features/organizer/hooks/useOrganizerTournaments";
 import { Copy, Eye, Share2, Archive, CheckCircle, XCircle } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { getTournamentUrl } from "../../lib/publicUrls";
@@ -24,6 +25,11 @@ interface TournamentRow {
 const PAGE_SIZE = 15;
 
 export default function MyTournamentsPage() {
+  const {tournaments,isLoading:scopeLoading,error:scopeError}=useOrganizerTournaments();
+  const [params,setParams]=useSearchParams();
+  const focus=params.get("tournament");
+  const activeOnly=params.get("status")==="active";
+  const ids=tournaments.filter(t=>!focus||focus===t.id).map(t=>t.id).join(",");
   const [rows, setRows] = useState<TournamentRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -33,10 +39,13 @@ export default function MyTournamentsPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const load = async () => {
-    setIsLoading(true);
+    if(scopeLoading)return;
+    setIsLoading(true);setError(scopeError);
+    if(!ids){setRows([]);setTotal(0);setIsLoading(false);return;}
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    let query = supabase.from("tournaments").select("*", { count: "exact" }).is("deleted_at", null).order("created_at", { ascending: false }).range(from, to);
+    let query = supabase.from("tournaments").select("*", { count: "exact" }).is("deleted_at", null).in("id",ids.split(",")).order("created_at", { ascending: false }).range(from, to);
+    if(activeOnly)query=query.in("status",["active","expiring"]);
     if (search) query = query.ilike("name", `%${search}%`);
     const { data, error: fetchError, count } = await query;
     if (fetchError) setError(fetchError.message);
@@ -50,7 +59,7 @@ export default function MyTournamentsPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search]);
+  }, [page, search, ids, activeOnly,scopeLoading,scopeError]);
 
   const withReload = (fn: (id: string) => Promise<void>) => async (id: string) => {
     try{await fn(id);await load();}catch(e){setError(e instanceof Error?e.message:((e as {message?:string})?.message??"Unable to update tournament"));}
@@ -111,12 +120,13 @@ export default function MyTournamentsPage() {
   return (
     <div className="relative">
       <title>My Tournaments · Scorio</title>
+      {(focus||activeOnly)&&<div className="flex items-center justify-between gap-2 px-6 pt-5"><p className="text-sm text-[var(--color-muted)]">{activeOnly?"Active tournaments":"Selected tournament"}</p><button onClick={()=>{setPage(1);setParams({});}} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold">Show all tournaments</button></div>}
       <AdminDataTable
         title="My Tournaments"
         description="Every tournament you've created, and their current status."
         columns={columns}
         rows={rows}
-        isLoading={isLoading}
+        isLoading={isLoading||scopeLoading}
         error={error}
         search={search}
         onSearchChange={(v) => { setPage(1); setSearch(v); }}
