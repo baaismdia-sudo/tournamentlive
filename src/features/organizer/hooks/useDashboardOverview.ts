@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getErrorMessage } from "../../../lib/errors";
@@ -41,10 +42,8 @@ export function useDashboardOverview(tournaments:TournamentOption[], loading:boo
         if(active&&seq===sequence)setSnapshot({key,error:null,data:{live:l.count??0,upcoming:n.count??0,completed:c.count??0,teams:t.count??0,players:p.count??0,inPlay:(liveRows.data??[]) as unknown as OverviewMatch[],next:(nextRows.data??[]) as unknown as OverviewMatch[],results:(resultRows.data??[]) as unknown as OverviewMatch[]}});
       }catch(e){if(active&&seq===sequence)setSnapshot(prev=>({key,data:prev?.key===key?prev.data:null,error:getErrorMessage(e)}));}
     }
-    void load();
-    const timer=window.setInterval(load,20000);
-    window.addEventListener("focus",load);
-    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",load);};
+    const stop=foregroundPolling(load,20000);
+    return()=>{active=false;stop();};
   },[key,ids,liveIds,refresh,loading]);
   return { data: snapshot?.key===key?snapshot.data:null, error:snapshot?.key===key?snapshot.error:null, loading:loading||snapshot?.key!==key, refresh:()=>setRefresh(n=>n+1) };
 }

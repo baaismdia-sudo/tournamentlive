@@ -1,3 +1,4 @@
+import { setRememberMe } from "../../lib/authStorage";
 import { supabase } from "../../lib/supabaseClient";
 import { parseDeviceInfo, getClientIp } from "../../shared/utils/deviceInfo";
 import type { SignupInput, LoginInput } from "../../shared/validators/auth.schema";
@@ -80,16 +81,7 @@ export async function loginWithPassword(payload: LoginInput) {
     throw error;
   }
 
-  // Persistence mode: Supabase always persists to localStorage by default via
-  // the client config; "Remember Me" = false downgrades to sessionStorage by
-  // re-writing the session into a session-scoped store and clearing local.
-  if (!payload.rememberMe) {
-    const raw = window.localStorage.getItem("tournamentlive-auth");
-    if (raw) {
-      window.sessionStorage.setItem("tournamentlive-auth", raw);
-      window.localStorage.removeItem("tournamentlive-auth");
-    }
-  }
+  setRememberMe(Boolean(payload.rememberMe));
 
   const lastLogin = await supabase
     .from("profiles")
@@ -200,9 +192,12 @@ export async function getActiveSessions() {
   // Supabase does not expose a cross-device session list via supabase-js on
   // the client; this reads the audit trail of successful logins instead,
   // which is what the "Active Sessions" UI displays (device/browser/IP/time).
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
   const { data, error } = await supabase
     .from("activity_logs")
     .select("id, action, metadata, ip_address, created_at")
+    .eq("profile_id",user.id)
     .eq("action", "login")
     .order("created_at", { ascending: false })
     .limit(10);

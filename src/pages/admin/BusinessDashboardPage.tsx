@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import BusinessLedgerPage from "./BusinessLedgerPage";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -36,7 +37,7 @@ export default function BusinessDashboardPage() {
       })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setIsLoading(false));
-    void load();const timer=setInterval(load,15000);return()=>clearInterval(timer);
+    const stop=foregroundPolling(load,15000);return()=>stop();
   }, []);
 
   if (error) return <div className="p-6"><ErrorState message={error} /></div>;

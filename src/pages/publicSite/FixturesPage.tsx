@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import {useEffect,useState} from "react";
 import {CalendarDays,Download,ImageDown} from "lucide-react";
 import {supabase} from "../../lib/supabaseClient";
@@ -8,7 +9,7 @@ import {ExportMenu} from "../../features/shared/components/ExportMenu";
 import {downloadFixturePoster,type PosterMatch} from "../../shared/utils/fixturePoster";
 export default function FixturesPage(){
  const {tournament,theme}=useSiteContext();const [matches,setMatches]=useState<any[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[round,setRound]=useState(""),[team,setTeam]=useState(""),[status,setStatus]=useState("upcoming"),[busy,setBusy]=useState(false);
- useEffect(()=>{let active=true;const load=async()=>{const {data,error}=await supabase.from("matches").select("id,round,status,scheduled_at,venue,home_score,away_score,home_team_id,away_team_id,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url),fixtures(round_name)").eq("tournament_id",tournament.id).order("scheduled_at",{ascending:true});if(active){setError(error?.message??"");setMatches(data??[]);setLoading(false);}};setLoading(true);setRound("");setTeam("");void load();const timer=setInterval(load,20000);return()=>{active=false;clearInterval(timer);};},[tournament.id]);
+ useEffect(()=>{let active=true;const load=async()=>{const {data,error}=await supabase.from("matches").select("id,round,status,scheduled_at,venue,home_score,away_score,home_team_id,away_team_id,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url),fixtures(round_name)").eq("tournament_id",tournament.id).order("scheduled_at",{ascending:true});if(active){setError(error?.message??"");setMatches(data??[]);setLoading(false);}};setLoading(true);setRound("");setTeam("");const stop=foregroundPolling(load,20000);return()=>{active=false;stop();};},[tournament.id]);
  const roundName=(m:any)=>m.round||m.fixtures?.round_name||"Unassigned";
  const rounds=[...new Set(matches.map(roundName))];const teams=[...new Set(matches.flatMap(m=>[m.home?.name,m.away?.name]).filter(Boolean))];
  const filtered=matches.filter(m=>(!round||roundName(m)===round)&&(!team||m.home?.name===team||m.away?.name===team)&&(status==="all"||status==="completed"&&m.status==="completed"||status==="upcoming"&&["scheduled","pending","postponed"].includes(m.status)));

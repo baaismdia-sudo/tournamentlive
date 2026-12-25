@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import {useEffect,useState} from "react";
 import {supabase} from "../../lib/supabaseClient";
 import {useAuth} from "../../contexts/AuthContext";
@@ -13,10 +14,9 @@ export function useChatUnread(admin:boolean) {
       const {count,error}=await q;
       if(alive&&!error)setUnread(count??0);
     };
-    void load();
     const channel=supabase.channel("chat-unread-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"organizer_chat_messages",...(!admin?{filter:"organizer_id=eq."+user.id}:{})},()=>void load()).subscribe();
-    const timer=window.setInterval(load,15000);
-    return()=>{alive=false;clearInterval(timer);void supabase.removeChannel(channel);};
+    const stop=foregroundPolling(load,15000);
+    return()=>{alive=false;stop();void supabase.removeChannel(channel);};
   },[user?.id,roleName,admin]);
   return unread;
 }

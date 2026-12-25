@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
@@ -20,7 +21,7 @@ export default function GalleryPage() {
       setIsLoading(false);
     });
     };
-    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
+    const stop=foregroundPolling(load,15000);return()=>{stop();};
   }, [tournament.id]);
 
   return (

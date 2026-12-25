@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../lib/observability/foregroundPolling";
 import { useChatUnread } from "../features/chat/useChatUnread";
 import {supabase} from "../lib/supabaseClient";
 import { useState,useEffect } from "react";
@@ -14,7 +15,7 @@ export default function OrganizerLayout() {
   const { profile, roleName } = useAuth();
   const chatUnread=useChatUnread(false);
   const [unread,setUnread]=useState(0);
-  useEffect(()=>{if(!profile?.id)return;let active=true;const refresh=()=>supabase.from("notifications").select("id",{count:"exact",head:true}).eq("profile_id",profile.id).eq("is_read",false).then(({count,error})=>{if(active&&!error)setUnread(count??0);});void refresh();const timer=window.setInterval(refresh,10000);return()=>{active=false;clearInterval(timer);};},[profile?.id]);
+  useEffect(()=>{if(!profile?.id)return;let active=true;const refresh=()=>supabase.from("notifications").select("id",{count:"exact",head:true}).eq("profile_id",profile.id).eq("is_read",false).then(({count,error})=>{if(active&&!error)setUnread(count??0);});const stop=foregroundPolling(refresh,10000);return()=>{active=false;stop();};},[profile?.id]);
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 

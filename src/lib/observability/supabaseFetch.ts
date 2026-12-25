@@ -1,74 +1,60 @@
 import { log } from "./logger";
 import { newRequestId } from "./context";
 import { scrubUrl } from "./redact";
-
-const SLOW_MS = 4000;
-
-/** "/rest/v1/rpc/log_cricket_delivery" -> { service: "rpc", target: "log_cricket_delivery" } */
-export function classifySupabasePath(pathname: string): { service: string; target: string } {
-  const parts = pathname.split("/").filter(Boolean); // e.g. ["rest","v1","matches"]
-  const [area, , first, second] = parts;
-  if (area === "auth") return { service: "auth", target: first ?? "unknown" };
-  if (area === "rest") return first === "rpc" ? { service: "rpc", target: second ?? "unknown" } : { service: "rest", target: first ?? "unknown" };
-  if (area === "storage") return { service: "storage", target: [first, second].filter(Boolean).join("/") || "unknown" };
-  if (area === "functions") return { service: "function", target: first ?? "unknown" };
-  return { service: area ?? "other", target: first ?? "unknown" };
+const SLOW_MS=4000, READ_TIMEOUT=15000;
+export function classifySupabasePath(pathname:string):{service:string;target:string}{
+ const [area,,first,second]=pathname.split("/").filter(Boolean);
+ if(area==="auth")return {service:"auth",target:first??"unknown"};
+ if(area==="rest")return first==="rpc"?{service:"rpc",target:second??"unknown"}:{service:"rest",target:first??"unknown"};
+ if(area==="storage")return {service:"storage",target:[first,second].filter(Boolean).join("/")||"unknown"};
+ if(area==="functions")return {service:"function",target:first??"unknown"};
+ return {service:area??"other",target:first??"unknown"};
 }
-
-/** Postgres/PostgREST error body -> its code + message. `details`/`hint` are never read (they can contain row data). */
-async function readErrorBody(res: Response): Promise<{ pgCode?: string; pgMessage?: string }> {
-  try {
-    if (!(res.headers.get("content-type") ?? "").includes("json")) return {};
-    const text = (await res.clone().text()).slice(0, 2000);
-    const body = JSON.parse(text) as { code?: unknown; message?: unknown; error_code?: unknown; msg?: unknown };
-    return {
-      pgCode: typeof body.code === "string" ? body.code : typeof body.error_code === "string" ? body.error_code : undefined,
-      pgMessage: typeof body.message === "string" ? body.message : typeof body.msg === "string" ? body.msg : undefined,
-    };
-  } catch {
-    return {};
-  }
+const online=()=>typeof navigator==="undefined"||navigator.onLine!==false;
+const visible=()=>typeof document==="undefined"||document.visibilityState!=="hidden";
+const aborted=(err:unknown,signal?:AbortSignal|null)=>!!signal?.aborted||(typeof err==="object"&&err!==null&&"name" in err&&err.name==="AbortError");
+export function isSafeRead(method:string,service:string,target?:string){return (method==="GET"||method==="HEAD")&&(service==="rest"||(service==="rpc"&&target==="monitoring_summary"));}
+async function boundedRead(input:RequestInfo|URL,init:RequestInit|undefined,signal?:AbortSignal|null){
+ const controller=new AbortController();let timedOut=false;
+ const cancel=()=>controller.abort(signal?.reason);
+ if(signal?.aborted)cancel();else signal?.addEventListener("abort",cancel,{once:true});
+ const timer=setTimeout(()=>{timedOut=true;controller.abort();},READ_TIMEOUT);
+ try{return await fetch(input,{...init,signal:controller.signal});}
+ catch(err){if(timedOut&&!signal?.aborted)throw new Error("Read request timed out");throw err;}
+ finally{clearTimeout(timer);signal?.removeEventListener("abort",cancel);}
 }
-
-/**
- * A fetch wrapper for the Supabase client: the camera over the whole building.
- * Every failed or slow API call is logged once, in one place, with what was called
- * (never its body, headers or query values) and what came back. Successful calls
- * are not logged (volume). Auth 4xx are left to the auth service, which knows the
- * business meaning (wrong password vs. expired link).
- */
-export const instrumentedFetch: typeof fetch = async (input, init) => {
-  const started = performance.now();
-  const requestId = newRequestId();
-  const request = input instanceof Request ? input : null;
-  const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : (request?.url ?? "");
-  const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
-  const path = scrubUrl(rawUrl);
-  const { service, target } = classifySupabasePath(new URL(path, location.origin).pathname);
-  if(service==="rest"&&target==="monitoring_events")return fetch(input,init);
-
-  try {
-    const res = await fetch(input, init);
-    const durationMs = Math.round(performance.now() - started);
-
-    if (res.status >= 500) {
-      const body = await readErrorBody(res);
-      log.fail("http.supabase.server_error", { name: "SupabaseServerError", message: body.pgMessage ?? `HTTP ${res.status}`, code: body.pgCode ?? String(res.status) }, { requestId, method, service, target, status: res.status, durationMs });
-    } else if (res.status >= 400 && service !== "auth") {
-      const body = await readErrorBody(res);
-      const event = res.status === 429 ? "http.supabase.rate_limited" : res.status === 401 || res.status === 403 ? "http.supabase.denied" : "http.supabase.rejected";
-      log.warn(event, { requestId, method, service, target, status: res.status, pgCode: body.pgCode, pgMessage: body.pgMessage, durationMs });
-    } else if (durationMs > SLOW_MS) {
-      log.warn("http.supabase.slow", { requestId, method, service, target, status: res.status, durationMs });
-    }
-    return res;
-  } catch (err) {
-    // Navigating away / component unmount aborts requests on purpose — that is not a failure.
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-    const attrs = { requestId, method, service, target, offline, durationMs: Math.round(performance.now() - started) };
-    if (offline) log.warn("http.supabase.network_offline", attrs);
-    else log.error("http.supabase.network_error", { ...attrs, errorMessage: err instanceof Error ? err.message : "fetch failed" });
-    throw err;
-  }
+async function delay(signal?:AbortSignal|null){
+ if(signal?.aborted)throw signal.reason;
+ await new Promise<void>((resolve,reject)=>{const cancel=()=>{clearTimeout(timer);signal?.removeEventListener("abort",cancel);reject(signal?.reason??new DOMException("Aborted","AbortError"));};const timer=setTimeout(()=>{signal?.removeEventListener("abort",cancel);resolve();},400);signal?.addEventListener("abort",cancel,{once:true});});
+}
+async function readErrorCode(res:Response){
+ try{if(!(res.headers.get("content-type")??"").includes("json"))return undefined;const body=await res.clone().json();const code=body.code??body.error_code;return typeof code==="string"&&/^[a-zA-Z0-9_]{1,40}$/.test(code)?code:undefined;}catch{return undefined;}
+}
+export const instrumentedFetch:typeof fetch=async(input,init)=>{
+ const started=performance.now(), requestId=newRequestId(),req=input instanceof Request?input:null;
+ const method=(init?.method??req?.method??"GET").toUpperCase();
+ const {service,target}=classifySupabasePath(new URL(scrubUrl(typeof input==="string"?input:input instanceof URL?input.href:req?.url??""),typeof location==="undefined"?"http://localhost":location.origin).pathname);
+ const signal=init?.signal??req?.signal;
+ // Telemetry cannot recursively report its own delivery failures.
+ if(service==="rest"&&target==="monitoring_events"&&!["GET","HEAD"].includes(method))return fetch(input,init);
+ const safe=isSafeRead(method,service,target);let retry=false;
+ try{
+   let res:Response;
+   try {res=await (safe?boundedRead(input,init,signal):fetch(input,init));}
+   catch(err){if(!safe||aborted(err,signal)||!online()||!visible())throw err;retry=true;await delay(signal);res=await boundedRead(input,init,signal);}
+   if(safe&&!retry&&[502,503,504].includes(res.status)&&online()&&visible()&&!signal?.aborted){retry=true;await res.body?.cancel().catch(()=>{});await delay(signal);res=await boundedRead(input,init,signal);}
+   const attrs={requestId,method,service,target,status:res.status,durationMs:Math.round(performance.now()-started)};
+   if(res.status>=500)log.fail("http.supabase.server_error",{name:"SupabaseServerError",message:"HTTP "+res.status,code:await readErrorCode(res)??String(res.status)},attrs);
+   else if(res.status>=400&&service!=="auth")log.warn(res.status===429?"http.supabase.rate_limited":res.status===401||res.status===403?"http.supabase.denied":"http.supabase.rejected",{...attrs,pgCode:await readErrorCode(res)});
+   else if(retry)log.info("http.supabase.read_recovered",attrs);
+   else if(attrs.durationMs>SLOW_MS)log.warn("http.supabase.slow",attrs);
+   return res;
+ }catch(err){
+   if(aborted(err,signal))throw err;
+   const attrs={requestId,method,service,target,durationMs:Math.round(performance.now()-started)};
+   if(!online())log.warn("http.supabase.network_offline",attrs);
+   else if(!visible()&&safe)log.warn("http.supabase.network_background",attrs);
+   else log.error("http.supabase.network_error",attrs);
+   throw err;
+ }
 };

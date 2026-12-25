@@ -64,7 +64,7 @@ export default function PublicSiteLayout() {
     try {
       let session = sessionStorage.getItem("scorio-public-session");
       if (!session) { session = crypto.randomUUID(); sessionStorage.setItem("scorio-public-session", session); }
-      void supabase.from("page_views").insert({ tournament_id: tournamentId, path: location.pathname.slice(0, 500), session_id: session, device: window.innerWidth < 768 ? "mobile" : "desktop" }).then(() => {});
+      void supabase.rpc("record_public_page_view",{p_tournament_id:tournamentId,p_path:location.pathname.slice(0,500),p_session_id:session,p_device:window.innerWidth<768?"mobile":"desktop"}).then(() => {});
     } catch { /* Analytics must never affect the public site. */ }
   }, [tournamentId, location.pathname, isLoading, siteSettings?.maintenance_mode]);
 

@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -21,7 +22,7 @@ export default function SponsorsPage() {
       setIsLoading(false);
     });
     };
-    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
+    const stop=foregroundPolling(load,15000);return()=>{stop();};
   }, [tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading sponsors..." />;

@@ -20,8 +20,9 @@ export function parseDeviceInfo(userAgent: string) {
  * null return as "IP unavailable," not an error.
  */
 export async function getClientIp(): Promise<string | null> {
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),3000);
   try {
-    const res = await fetch("https://api.ipify.org?format=json");
+    const res = await fetch("https://api.ipify.org?format=json",{signal:controller.signal});
     if (!res.ok) {
       log.warn("thirdparty.ipify.bad_status", { status: res.status });
       return null;
@@ -33,5 +34,5 @@ export async function getClientIp(): Promise<string | null> {
     // (not an issue) — but it explains why login_history.ip_address is sometimes empty.
     log.warn("thirdparty.ipify.failed", { errorMessage: err instanceof Error ? err.message : "failed" });
     return null;
-  }
+  } finally {clearTimeout(timer);}
 }

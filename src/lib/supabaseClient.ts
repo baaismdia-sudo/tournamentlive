@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { authStorage } from "./authStorage";
 import { instrumentedFetch } from "./observability/supabaseFetch";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
@@ -17,6 +18,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
+    storage: authStorage,
     storageKey: "tournamentlive-auth",
   },
 });

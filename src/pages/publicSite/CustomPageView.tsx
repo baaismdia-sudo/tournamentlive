@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
@@ -19,7 +20,7 @@ export default function CustomPageView() {
       setIsLoading(false);
     });
     };
-    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
+    const stop=foregroundPolling(load,15000);return()=>{stop();};
   }, [pageSlug, tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading page..." />;

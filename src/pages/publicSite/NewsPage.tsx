@@ -1,3 +1,4 @@
+import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -20,7 +21,7 @@ export default function NewsPage() {
       setIsLoading(false);
     });
     };
-    load();const timer=window.setInterval(load,15000);window.addEventListener("focus",load);return()=>{clearInterval(timer);window.removeEventListener("focus",load);};
+    const stop=foregroundPolling(load,15000);return()=>{stop();};
   }, [tournament.id]);
 
   const filtered = search ? articles.filter((a) => a.title.toLowerCase().includes(search.toLowerCase())) : articles;
