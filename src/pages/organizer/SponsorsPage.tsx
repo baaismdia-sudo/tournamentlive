@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -27,6 +29,8 @@ export default function SponsorsPage() {
   const [editing, setEditing] = useState<Sponsor | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
+  const [formError,setFormError]=useState("");
 
   const load = async () => {
     if (!selectedId) return;
@@ -45,14 +49,16 @@ export default function SponsorsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.logo_url&&!safeImageUrl(form.logo_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setIsSaving(true);
     try {
       const values = { ...form, tournament_id: selectedId };
-      if (editing) await supabase.from("sponsors").update(values).eq("id", editing.id);
-      else await supabase.from("sponsors").insert(values);
+      const result=editing?await supabase.from("sponsors").update(values).eq("id", editing.id):await supabase.from("sponsors").insert(values);
+      if(result.error)throw result.error;
       setDrawerOpen(false);
       load();
-    } finally {
+    } catch(err){setFormError(err instanceof Error?err.message:String((err as {message?:string})?.message||"Could not save sponsor."));} finally {
       setIsSaving(false);
     }
   };
@@ -73,13 +79,13 @@ export default function SponsorsPage() {
       <title>Sponsors · Scorio</title>
       <div className="px-6 pt-6"><TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} /></div>
       <AdminDataTable title="Sponsors" description="Sponsors shown on your tournament's public website." columns={columns} rows={rows} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} onCreate={openCreate} onEdit={openEdit} onDelete={remove} page={1} totalPages={1} onPageChange={() => {}} emptyLabel="No sponsors yet" />
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit sponsor" : "New sponsor"}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit sponsor" : "New sponsor"}>
+        <form onSubmit={handleSubmit} className="space-y-4">{formError&&<p role="alert" className="text-sm text-[var(--color-danger)]">{formError}</p>}
           <TextField label="Name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} />
-          <TextField label="Logo URL" value={form.logo_url} onChange={(v) => setForm((f) => ({ ...f, logo_url: v }))} />
+          <ImageUploadField label="Sponsor logo" tournamentId={selectedId} onBusy={setImageUploading} disabled={isSaving} value={form.logo_url} onChange={(v) => setForm((f) => ({ ...f, logo_url: v }))} />
           <TextField label="Website URL" value={form.website_url} onChange={(v) => setForm((f) => ({ ...f, website_url: v }))} />
           <SelectField label="Tier" value={form.tier} onChange={(v) => setForm((f) => ({ ...f, tier: v }))} options={[{ value: "platinum", label: "Platinum" }, { value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "bronze", label: "Bronze" }]} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Add sponsor"}
           </button>

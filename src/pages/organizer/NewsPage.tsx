@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
@@ -17,10 +19,11 @@ interface NewsArticle {
   slug: string;
   excerpt: string | null;
   content: string;
+  cover_image_url:string|null;
   is_published: boolean;
   published_at: string | null;
 }
-const emptyForm = { title: "", slug: "", excerpt: "", content: "", is_published: false };
+const emptyForm = { title: "", slug: "", excerpt: "", content: "", cover_image_url:"", is_published: false };
 
 function slugify(text: string) {
   return text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -36,6 +39,7 @@ export default function NewsPage() {
   const [editing, setEditing] = useState<NewsArticle | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const load = async () => {
@@ -51,10 +55,12 @@ export default function NewsPage() {
   }, [selectedId]);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setDrawerOpen(true); };
-  const openEdit = (n: NewsArticle) => { setEditing(n); setForm({ title: n.title, slug: n.slug, excerpt: n.excerpt ?? "", content: n.content, is_published: n.is_published }); setDrawerOpen(true); };
+  const openEdit = (n: NewsArticle) => { setEditing(n); setForm({ title: n.title, slug: n.slug, excerpt: n.excerpt ?? "", content: n.content, cover_image_url:n.cover_image_url??"", is_published: n.is_published }); setDrawerOpen(true); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.cover_image_url&&!safeImageUrl(form.cover_image_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -65,6 +71,7 @@ export default function NewsPage() {
         slug: form.slug || slugify(form.title),
         excerpt: form.excerpt || null,
         content: form.content,
+        cover_image_url:form.cover_image_url||null,
         is_published: form.is_published,
         published_at: form.is_published ? new Date().toISOString() : null,
       };
@@ -100,15 +107,16 @@ export default function NewsPage() {
       <title>News · Scorio</title>
       <div className="px-6 pt-6"><TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} /></div>
       <AdminDataTable title="News" description="Articles and announcements for your tournament's public site." columns={columns} rows={rows} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} onCreate={openCreate} onEdit={openEdit} onDelete={remove} page={1} totalPages={1} onPageChange={() => {}} emptyLabel="No articles yet" />
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit article" : "New article"}>
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit article" : "New article"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
           <TextField label="Title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
           <TextField label="Slug" value={form.slug} onChange={(v) => setForm((f) => ({ ...f, slug: v }))} />
+          <ImageUploadField label="Article cover image" wide tournamentId={selectedId} onBusy={setImageUploading} disabled={isSaving} value={form.cover_image_url} onChange={v=>setForm(f=>({...f,cover_image_url:v}))}/>
           <TextAreaField label="Excerpt" value={form.excerpt} onChange={(v) => setForm((f) => ({ ...f, excerpt: v }))} />
           <TextAreaField label="Content" value={form.content} onChange={(v) => setForm((f) => ({ ...f, content: v }))} rows={8} />
           <CheckboxField label="Published" checked={form.is_published} onChange={(v) => setForm((f) => ({ ...f, is_published: v }))} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Create article"}
           </button>

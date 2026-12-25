@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Upload, User } from "lucide-react";
@@ -58,6 +60,7 @@ export default function PlayersPage() {
   const [editing, setEditing] = useState<Player | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -119,6 +122,8 @@ export default function PlayersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.photo_url&&!safeImageUrl(form.photo_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -276,7 +281,7 @@ export default function PlayersPage() {
         />
       )}
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit player" : "New player"}>
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit player" : "New player"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
           <div className="grid grid-cols-2 gap-3">
@@ -288,7 +293,7 @@ export default function PlayersPage() {
             <TextField label="Position" value={form.position} onChange={(v) => setForm((f) => ({ ...f, position: v }))} />
           </div>
           <TextField label="Role (e.g. All-rounder, Striker)" value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v }))} />
-          <TextField label="Photo URL" value={form.photo_url} onChange={(v) => setForm((f) => ({ ...f, photo_url: v }))} />
+          <ImageUploadField label="Player photo" tournamentId={selectedId} onBusy={setImageUploading} disabled={isSaving} value={form.photo_url} onChange={(v) => setForm((f) => ({ ...f, photo_url: v }))} />
           <div className="grid grid-cols-2 gap-3">
             <TextField label="Date of birth" type="date" value={form.date_of_birth} onChange={(v) => setForm((f) => ({ ...f, date_of_birth: v }))} />
             <SelectField label="Gender" value={form.gender} onChange={(v) => setForm((f) => ({ ...f, gender: v }))} options={[{ value: "", label: "—" }, { value: "male", label: "Male" }, { value: "female", label: "Female" }, { value: "other", label: "Other" }]} />
@@ -314,7 +319,7 @@ export default function PlayersPage() {
             <TextField label="Emergency contact phone" value={form.emergency_contact_phone} onChange={(v) => setForm((f) => ({ ...f, emergency_contact_phone: v }))} />
           </div>
           <TextAreaField label="Medical notes (optional, private — visible to tournament staff only)" value={form.medical_notes} onChange={(v) => setForm((f) => ({ ...f, medical_notes: v }))} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Add player"}
           </button>

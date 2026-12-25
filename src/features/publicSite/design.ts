@@ -8,6 +8,8 @@ export type DesignOptions = {
   hero_style?: "split" | "banner" | "compact";
   nav_style?: "tabs" | "inline";
   banner_url?: string;
+  hero_position?: "center"|"top"|"bottom"|"left"|"right";
+  hero_shade?: number;
   background_color?: string;
   page_layout?: "matchday"|"editorial"|"compact";
   content_width?: "standard"|"wide";
@@ -33,6 +35,8 @@ export function getDesign(theme?: Partial<SiteTheme> | null) {
     page_layout: ["matchday","editorial","compact"].includes(saved.page_layout??"") ? saved.page_layout! : preset.id==="minimal"?"compact":preset.id==="classic"?"editorial":"matchday",
     content_width: saved.content_width==="wide"?"wide":"standard",
     banner_url: safeImageUrl(saved.banner_url) ?? "",
+    hero_position: typeof saved.hero_position==="string"&&["center","top","bottom","left","right"].includes(saved.hero_position)?saved.hero_position:"center",
+    hero_shade: typeof saved.hero_shade==="number"&&Number.isFinite(saved.hero_shade)?Math.max(35,Math.min(95,saved.hero_shade)):75,
     background_color: /^#[0-9a-f]{6}$/i.test(saved.background_color ?? "") ? saved.background_color! : "",
   };
 }

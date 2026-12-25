@@ -1,47 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Upload, Image as ImageIcon, ArrowUpRight, ChevronUp, ChevronDown, Plus, Trash2 } from "lucide-react";
-import { supabase } from "../../lib/supabaseClient";
+import { ArrowUpRight, ChevronUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { TextField, TextAreaField, CheckboxField } from "../../features/admin/components/FormField";
-import { getStudio, getStudioNav, PUBLIC_PAGES, safeImageUrl, type StudioOptions } from "../../features/publicSite/design";
+import { getStudio, getStudioNav, PUBLIC_PAGES, type StudioOptions } from "../../features/publicSite/design";
 import type { SiteTheme } from "../../features/publicSite/hooks/useTournamentSite";
-import { getErrorMessage } from "../../lib/errors";
 
-export type StudioTab="branding"|"identity"|"sections"|"pages"|"navigation"|"header"|"footer"|"content"|"themes"|"seo"|"history";
+export type StudioTab="hero"|"branding"|"identity"|"sections"|"pages"|"navigation"|"header"|"footer"|"content"|"themes"|"seo"|"history";
 type AssetProps={tournamentId:string;ownerId:string;userId:string;onBusy:(busy:boolean)=>void;onError:(message:string)=>void};
-export function StudioImageField({label,value,onChange,asset}: {label:string;value:string;onChange:(url:string)=>void;asset:AssetProps}) {
-  const [busy,setBusy]=useState(false);
-  const upload=async(file?:File)=>{
-    if(!file||busy)return;
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024){asset.onError("Choose a JPG, PNG or WebP image up to 10 MB.");return;}
-    setBusy(true);asset.onBusy(true);
-    try {
-      const permission=await supabase.rpc("can_manage_tournament",{p_tournament_id:asset.tournamentId});
-      if(permission.error||permission.data!==true)throw new Error("This tournament cannot be edited.");
-      const bitmap=await createImageBitmap(file);
-      const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
-      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-      const ctx=canvas.getContext("2d");if(!ctx){bitmap.close();throw new Error("Image processing unavailable.");}
-      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/webp",0.86));if(!blob||blob.type!=="image/webp")throw new Error("Image conversion failed.");
-      const path=`${asset.ownerId}/studio/${asset.tournamentId}/${crypto.randomUUID()}.webp`;
-      const bucket=supabase.storage.from("public-files");
-      const res=await bucket.upload(path,blob,{contentType:"image/webp",upsert:false});if(res.error)throw res.error;
-      const url=bucket.getPublicUrl(path).data.publicUrl;
-      onChange(url);
-      const record=await supabase.from("media_library").insert({organizer_id:asset.ownerId,uploaded_by:asset.userId,file_url:url,file_type:"image",file_size_bytes:blob.size,folder:"Images"});
-      if(record.error)asset.onError("Image uploaded and selected, but the media library entry could not be added.");
-    }catch(err){asset.onError(getErrorMessage(err));}finally{setBusy(false);asset.onBusy(false);}
-  };
-  return <div className="space-y-2">
-    <label className="block text-sm font-medium">{label}</label>
-    <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-3">
-      {safeImageUrl(value)?<img src={safeImageUrl(value)} alt={label} className="h-14 w-20 rounded-lg object-contain" onError={e=>e.currentTarget.style.opacity="0"}/>:<div className="grid h-14 w-20 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--color-border)] text-[var(--color-muted)]"><ImageIcon size={23}/></div>}
-      <div className="min-w-0 flex-1"><label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold"><Upload size={14}/>{busy?"Uploading…":"Upload image"}<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={e=>{void upload(e.target.files?.[0]);e.target.value="";}}/></label><p className="mt-1 text-[10px] text-[var(--color-muted)]">JPG, PNG, WebP · 10 MB max · public asset</p></div>
-      {value&&<button type="button" title="Remove image" aria-label="Remove image" onClick={()=>onChange("")} className="p-2 text-[var(--color-muted)]"><Trash2 size={15}/></button>}
-    </div>
-    <TextField label="Or paste image URL" value={value} onChange={onChange}/>
-  </div>;
+export function StudioImageField({label,value,onChange,asset,wide,fallbackUrl}: {label:string;value:string;onChange:(url:string)=>void;asset:AssetProps;wide?:boolean;fallbackUrl?:string|null}) {
+  return <ImageUploadField key={asset.tournamentId+":"+label} label={label} value={value} onChange={onChange} tournamentId={asset.tournamentId} onBusy={asset.onBusy} wide={wide} fallbackUrl={fallbackUrl}/>;
 }
 export function WebsiteStudioPanels({tab,theme,onStudio,asset,selectedId}: {tab:StudioTab;theme:SiteTheme;onStudio:(s:StudioOptions)=>void;asset:AssetProps;selectedId:string}) {
   const studio=getStudio(theme),nav=getStudioNav(theme);

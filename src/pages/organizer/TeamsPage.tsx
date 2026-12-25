@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { getTournamentPageUrl } from "../../lib/publicUrls";
@@ -58,6 +60,7 @@ export default function TeamsPage() {
   const [editing, setEditing] = useState<Team | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [rosterPlayers, setRosterPlayers] = useState<PlayerOption[]>([]);
 
@@ -97,6 +100,8 @@ export default function TeamsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.logo_url&&!safeImageUrl(form.logo_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -165,7 +170,7 @@ export default function TeamsPage() {
       </div>
       <AdminDataTable title="Teams" description="Teams registered for the selected tournament." columns={columns} rows={rows} isLoading={isLoading} error={error} search={search} onSearchChange={(v) => { setPage(1); setSearch(v); }} onCreate={openCreate} onEdit={openEdit} onDelete={archive} page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage} emptyLabel="No teams yet" />
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit team" : "New team"}>
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit team" : "New team"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
           <div className="grid grid-cols-2 gap-3">
@@ -173,7 +178,7 @@ export default function TeamsPage() {
             <TextField label="Short name" value={form.short_name} onChange={(v) => setForm((f) => ({ ...f, short_name: v }))} />
           </div>
           <TextField label="Slug" value={form.slug} onChange={(v) => setForm((f) => ({ ...f, slug: v }))} />
-          <TextField label="Logo URL" value={form.logo_url} onChange={(v) => setForm((f) => ({ ...f, logo_url: v }))} />
+          <ImageUploadField label="Team logo" tournamentId={selectedId} onBusy={setImageUploading} disabled={isSaving} value={form.logo_url} onChange={(v) => setForm((f) => ({ ...f, logo_url: v }))} />
           <div className="grid grid-cols-2 gap-3">
             <TextField label="Coach name" value={form.coach_name} onChange={(v) => setForm((f) => ({ ...f, coach_name: v }))} />
             <TextField label="Manager name" value={form.manager_name} onChange={(v) => setForm((f) => ({ ...f, manager_name: v }))} />
@@ -202,7 +207,7 @@ export default function TeamsPage() {
           <TextField label="Website" value={form.website_url} onChange={(v) => setForm((f) => ({ ...f, website_url: v }))} />
           <TextField label="Contact email" value={form.contact_email} onChange={(v) => setForm((f) => ({ ...f, contact_email: v }))} />
           <SelectField label="Status" value={form.status} onChange={(v) => setForm((f) => ({ ...f, status: v }))} options={[{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Add team"}
           </button>

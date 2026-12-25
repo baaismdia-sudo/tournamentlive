@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useState } from "react";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 import { Drawer } from "../../features/admin/components/Drawer";
@@ -31,6 +33,7 @@ export default function BlogPage() {
   const [editing, setEditing] = useState<BlogPost | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const openCreate = () => {
@@ -54,6 +57,8 @@ export default function BlogPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.cover_image_url&&!safeImageUrl(form.cover_image_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -115,17 +120,17 @@ export default function BlogPage() {
         emptyLabel="No blog posts yet"
       />
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit blog post" : "New blog post"}>
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit blog post" : "New blog post"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
           <TextField label="Title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
           <TextField label="Slug (auto-generated if blank)" value={form.slug} onChange={(v) => setForm((f) => ({ ...f, slug: v }))} />
           <TextAreaField label="Excerpt" value={form.excerpt} onChange={(v) => setForm((f) => ({ ...f, excerpt: v }))} rows={2} />
           <TextAreaField label="Content" value={form.content} onChange={(v) => setForm((f) => ({ ...f, content: v }))} rows={8} />
-          <TextField label="Cover image URL" value={form.cover_image_url} onChange={(v) => setForm((f) => ({ ...f, cover_image_url: v }))} />
+          <ImageUploadField label="Blog cover image" wide onBusy={setImageUploading} disabled={isSaving} value={form.cover_image_url} onChange={(v) => setForm((f) => ({ ...f, cover_image_url: v }))} />
           <TextField label="Tags (comma-separated)" value={form.tags} onChange={(v) => setForm((f) => ({ ...f, tags: v }))} />
           <CheckboxField label="Published" checked={form.is_published} onChange={(v) => setForm((f) => ({ ...f, is_published: v }))} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Create post"}
           </button>

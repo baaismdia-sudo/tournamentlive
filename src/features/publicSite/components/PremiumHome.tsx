@@ -37,8 +37,8 @@ export function PremiumHome({tournament,theme,settings,data,preview=false}: {tou
 
     switch(key) {
       case "hero": return <section className="sp-hero" data-hero={design.hero_style}>
-        {cover&&<img className="sp-cover" src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}}/>}
-        <div className="sp-hero-shade"/>
+        {cover&&<img className="sp-cover" style={{objectPosition:design.hero_position}} src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}}/>}
+        <div className="sp-hero-shade" style={cover&&theme?.design_options?.hero_shade!==undefined?{background:`linear-gradient(90deg,rgba(7,18,30,${design.hero_shade/100}),rgba(7,18,30,${design.hero_shade/200}) 65%,rgba(7,18,30,${design.hero_shade/300}))`}:undefined}/>
         <div className="sp-hero-copy">
           <div className="sp-kicker"><span className="sp-dot"/>{tournament.sport || "Tournament"}{tournament.season&&<span> / {tournament.season}</span>}</div>
           <h1>{s.title||name}</h1>

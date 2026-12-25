@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { WizardStepper } from "../../features/organizer/components/WizardStepper";
@@ -28,6 +30,7 @@ export default function TournamentWizardPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sports, setSports] = useState<{ id: string; name: string }[]>([]);
   const [sportsError,setSportsError] = useState("");
@@ -62,6 +65,8 @@ export default function TournamentWizardPage() {
   };
 
   const next = async () => {
+    if(imageUploading)return;
+    if([form.logoUrl,form.bannerUrl].some(v=>v&&!safeImageUrl(v))){setError("Use valid HTTP or HTTPS image URLs.");return;}
     setError(null);
     try {
     if (step === 1) {
@@ -89,6 +94,7 @@ export default function TournamentWizardPage() {
   const back = () => setStep((s) => Math.max(1, s - 1));
 
   const handlePublish = async () => {
+    if(imageUploading||isSaving)return;
     setIsSaving(true);
     setError(null);
     try {
@@ -122,11 +128,10 @@ export default function TournamentWizardPage() {
             {sportsError&&<p role="alert" className="text-sm text-[var(--color-danger)]">{sportsError}</p>}
             <TextField label="Season (e.g. 2026)" value={form.season} onChange={(v) => update("season", v)} />
             <TextAreaField label="Description" value={form.description} onChange={(v) => update("description", v)} />
-            <div className="grid grid-cols-2 gap-3">
-              <TextField label="Logo URL" value={form.logoUrl} onChange={(v) => update("logoUrl", v)} />
-              <TextField label="Banner URL" value={form.bannerUrl} onChange={(v) => update("bannerUrl", v)} />
+            <div className="space-y-4">
+              <ImageUploadField label="Tournament logo" value={form.logoUrl} onChange={v=>update("logoUrl",v)} onBusy={setImageUploading} disabled={imageUploading}/>
+              <ImageUploadField label="Tournament hero / cover image" wide value={form.bannerUrl} onChange={v=>update("bannerUrl",v)} onBusy={setImageUploading} disabled={imageUploading}/>
             </div>
-            <p className="text-xs text-[var(--color-muted)]">Upload fields connect to Supabase Storage the same way your profile avatar does — paste a URL for now, or use the Media Library once uploaded.</p>
           </div>
         )}
 
@@ -241,17 +246,17 @@ export default function TournamentWizardPage() {
       </div>
 
       <div className="flex justify-between">
-        <button onClick={back} disabled={step === 1} className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium disabled:opacity-40">
+        <button onClick={back} disabled={step === 1||imageUploading} className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium disabled:opacity-40">
           Back
         </button>
         {step < STEPS.length ? (
-          <button onClick={next} className="rounded-lg bg-[var(--color-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">
+          <button onClick={next} disabled={imageUploading} className="rounded-lg bg-[var(--color-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)]">
             Continue
           </button>
         ) : (
           <button
             onClick={handlePublish}
-            disabled={isSaving}
+            disabled={isSaving||imageUploading}
             className="flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
           >
             {isSaving && <ButtonSpinner />}

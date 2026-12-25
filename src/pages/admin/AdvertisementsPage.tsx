@@ -1,3 +1,5 @@
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
+import { safeImageUrl } from "../../features/publicSite/design";
 import { useState } from "react";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 import { Drawer } from "../../features/admin/components/Drawer";
@@ -29,6 +31,7 @@ export default function AdvertisementsPage() {
   const [editing, setEditing] = useState<Advertisement | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageUploading,setImageUploading]=useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const openCreate = () => {
@@ -51,6 +54,8 @@ export default function AdvertisementsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(imageUploading||isSaving)return;
+    if(form.image_url&&!safeImageUrl(form.image_url)){setFormError("Use a valid HTTP or HTTPS image URL.");return;}
     setFormError(null);
     setIsSaving(true);
     try {
@@ -110,7 +115,7 @@ export default function AdvertisementsPage() {
         emptyLabel="No advertisements yet"
       />
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit advertisement" : "New advertisement"}>
+      <Drawer open={drawerOpen} onClose={() => {if(!imageUploading&&!isSaving)setDrawerOpen(false);}} title={editing ? "Edit advertisement" : "New advertisement"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
           <SelectField
@@ -124,12 +129,12 @@ export default function AdvertisementsPage() {
               { value: "in_feed", label: "In-feed" },
             ]}
           />
-          <TextField label="Image URL" value={form.image_url} onChange={(v) => setForm((f) => ({ ...f, image_url: v }))} />
+          <ImageUploadField label="Advertisement image" wide onBusy={setImageUploading} disabled={isSaving} value={form.image_url} onChange={(v) => setForm((f) => ({ ...f, image_url: v }))} />
           <TextField label="Target URL (optional)" value={form.target_url} onChange={(v) => setForm((f) => ({ ...f, target_url: v }))} />
           <TextField label="Starts" type="date" value={form.starts_at} onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))} />
           <TextField label="Ends" type="date" value={form.ends_at} onChange={(v) => setForm((f) => ({ ...f, ends_at: v }))} />
           <CheckboxField label="Active" checked={form.is_active} onChange={(v) => setForm((f) => ({ ...f, is_active: v }))} />
-          <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <button type="submit" disabled={isSaving||imageUploading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
             {editing ? "Save changes" : "Create advertisement"}
           </button>
