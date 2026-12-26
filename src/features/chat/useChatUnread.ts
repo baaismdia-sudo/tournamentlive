@@ -9,8 +9,8 @@ export function useChatUnread(admin:boolean) {
     if(!user || roleName!==(admin?"super_admin":"organizer")){setUnread(0);return;}
     let alive=true;
     const load=async()=>{
-      let q=supabase.from("organizer_chat_messages").select("id",{head:true,count:"exact"}).eq("sender_role",admin?"organizer":"super_admin").is("read_at",null);
-      if(!admin)q=q.eq("organizer_id",user.id);
+      let q=supabase.from("organizer_chat_messages").select("id",{head:true,count:"exact"}).is("read_at",null).is("deleted_at",null);
+      if(admin)q=q.or(`sender_role.eq.organizer,admin_recipient_id.eq.${user.id}`);else q=q.eq("organizer_id",user.id).eq("sender_role","super_admin");
       const {count,error}=await q;
       if(alive&&!error)setUnread(count??0);
     };

@@ -5,6 +5,8 @@ import { AdminDataTable, type Column } from "../../features/admin/components/Adm
 import { Drawer } from "../../features/admin/components/Drawer";
 import { useAdminTable } from "../../features/admin/hooks/useAdminTable";
 import { ButtonSpinner } from "../../components/ui/LoadingSpinner";
+import {supabase} from "../../lib/supabaseClient";
+import {availableRentalSlug,normalizeRentalSlug,isRentalSlugConflict} from "../../features/admin/rentalPlanSlug";
 import { getErrorMessage } from "../../lib/errors";
 
 interface RentalPlan {
@@ -44,14 +46,38 @@ export default function RentalPlansPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [actionError,setActionError]=useState<string|null>(null);
+  const [slugEdited,setSlugEdited]=useState(false);
+  const [busyDuplicate,setBusyDuplicate]=useState(false);
+  async function existingSlugs(exceptId?:string){
+    const slugs:string[]=[];
+    for(let offset=0;;offset+=1000){
+      let q=supabase.from("rental_plans").select("slug").order("id").range(offset,offset+999);
+      if(exceptId)q=q.neq("id",exceptId);
+      const {data,error}=await q;
+      if(error)throw error;
+      slugs.push(...(data??[]).map(row=>row.slug));
+      if((data??[]).length<1000)break;
+    }
+    return slugs;
+  }
+  async function createWithUniqueSlug(values:Record<string,unknown>,preferred:string){
+    // The database constraint remains authoritative, including simultaneous saves.
+    for(let attempt=0;attempt<3;attempt++){
+      const slug=availableRentalSlug(preferred,await existingSlugs());
+      try{await table.create({...values,slug});return;}catch(err){if(!isRentalSlugConflict(err)||attempt===2)throw err;}
+    }
+  }
+
   const openCreate = () => {
     setEditing(null);
+    setFormError(null);setSlugEdited(false);
     setForm(emptyForm);
     setDrawerOpen(true);
   };
 
   const openEdit = (plan: RentalPlan) => {
-    setEditing(plan);
+    setEditing(plan);setFormError(null);setSlugEdited(true);
     setForm({
       name: plan.name,
       slug: plan.slug,
@@ -68,9 +94,9 @@ export default function RentalPlansPage() {
   };
 
   const duplicate = async (plan: RentalPlan) => {
-    await table.create({
+    if(busyDuplicate)return;setBusyDuplicate(true);setActionError(null);
+    try{await createWithUniqueSlug({
       name: `${plan.name} (Copy)`,
-      slug: `${plan.slug}-copy-${Date.now()}`,
       duration: plan.duration,
       price_cents: plan.price_cents,
       custom_duration_days: plan.custom_duration_days,
@@ -79,7 +105,7 @@ export default function RentalPlansPage() {
       max_teams: plan.max_teams,
       is_active: false,
       sort_order: plan.sort_order + 1,
-    });
+    },plan.slug+"-copy");}catch(err){setActionError(isRentalSlugConflict(err)?"A plan with this identifier already exists. Please try again.":getErrorMessage(err));}finally{setBusyDuplicate(false);}
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -87,11 +113,12 @@ export default function RentalPlansPage() {
     setFormError(null);
     setIsSaving(true);
     try {
-      if(!form.name.trim()||!form.slug.trim()||!Number.isSafeInteger(form.price_cents)||form.price_cents<0||!/^([A-Z]{3})$/.test(form.currency))throw new Error("Enter a valid name, slug, price and currency.");
+      if(!form.name.trim()||!Number.isSafeInteger(form.price_cents)||form.price_cents<0||!/^([A-Z]{3})$/.test(form.currency))throw new Error("Enter a valid name, slug, price and currency.");
       if(form.duration==="custom"&&(!Number.isInteger(Number(form.custom_duration_days))||Number(form.custom_duration_days)<1||Number(form.custom_duration_days)>36500))throw new Error("Enter 1–36500 custom rental days.");
+      const preferred=normalizeRentalSlug(form.slug||form.name)||"plan";
       const values = {
-        name: form.name,
-        slug: form.slug,
+        name: form.name.trim(),
+        slug: editing&&form.slug===editing.slug?editing.slug:preferred,
         duration: form.duration,
         custom_duration_days: form.duration==="custom"?Number(form.custom_duration_days):null,
         price_cents: Number(form.price_cents),
@@ -102,13 +129,16 @@ export default function RentalPlansPage() {
         sort_order: Number(form.sort_order),
       };
       if (editing) {
+        if(values.slug!==editing.slug&&availableRentalSlug(preferred,await existingSlugs(editing.id))!==preferred){
+          throw new Error("This slug belongs to another rental plan (including disabled plans). Choose a different slug; the existing plan will not be overwritten.");
+        }
         await table.update(editing.id, values);
       } else {
-        await table.create(values);
+        await createWithUniqueSlug(values,preferred);
       }
       setDrawerOpen(false);
     } catch (err) {
-      setFormError(getErrorMessage(err));
+      setFormError(isRentalSlugConflict(err)?"This slug belongs to another rental plan. Choose a different slug and save again.":getErrorMessage(err));
     } finally {
       setIsSaving(false);
     }
@@ -130,7 +160,7 @@ export default function RentalPlansPage() {
     {
       header: "Duplicate",
       render: (p) => (
-        <button onClick={() => duplicate(p)} className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]" aria-label="Duplicate plan">
+        <button disabled={busyDuplicate} onClick={() => void duplicate(p)} className="text-[var(--color-muted)] hover:text-[var(--color-primary-ink)]" aria-label="Duplicate plan">
           <Copy size={15} />
         </button>
       ),
@@ -140,6 +170,7 @@ export default function RentalPlansPage() {
   return (
     <>
       <title>Rental Plans · Scorio Admin</title>
+      {actionError&&<p role="alert" className="px-3 text-sm text-[var(--color-danger)]">{actionError}</p>}
       <AdminDataTable
         title="Rental Plans"
         description="The pricing tiers organizers see at checkout and on the landing page."
@@ -151,7 +182,7 @@ export default function RentalPlansPage() {
         onSearchChange={table.setSearch}
         onCreate={openCreate}
         onEdit={openEdit}
-        onDelete={(p) => {if(window.confirm("Disable this rental plan? Existing rental contracts are retained."))void table.update(p.id,{is_active:false});}}
+        onDelete={(p) => {if(window.confirm("Disable this rental plan? Existing rental contracts are retained.")){setActionError(null);void table.update(p.id,{is_active:false}).catch(e=>setActionError(getErrorMessage(e)));}}}
         page={table.page}
         totalPages={table.totalPages}
         onPageChange={table.setPage}
@@ -161,8 +192,9 @@ export default function RentalPlansPage() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit plan" : "New plan"}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)] dark:bg-red-900/20">{formError}</p>}
-          <TextField label="Name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} />
-          <TextField label="Slug" value={form.slug} onChange={(v) => setForm((f) => ({ ...f, slug: v }))} />
+          <TextField label="Name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v, ...(!editing&&!slugEdited?{slug:normalizeRentalSlug(v)}:{}) }))} />
+          <TextField label="Slug" value={form.slug} onChange={(v) => {setSlugEdited(true);setForm((f) => ({ ...f, slug: v }));}} />
+          {!editing&&<p className="text-xs text-[var(--color-muted)]">A unique slug is generated automatically if the name is already used.</p>}
           <div>
             <label className="mb-1.5 block text-sm font-medium text-[var(--color-text)]">Duration</label>
             <select
