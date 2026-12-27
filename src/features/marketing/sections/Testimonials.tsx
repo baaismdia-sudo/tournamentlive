@@ -1,3 +1,4 @@
+import {livePlatformPolling} from "../../../lib/observability/livePlatformPolling";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageSquarePlus, Star } from "lucide-react";
@@ -12,7 +13,7 @@ export function Testimonials() {
   const {user,profile,isLoading}=useAuth();
   const [reviews,setReviews]=useState<Review[]>([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false);
   const [show,setShow]=useState(false),[name,setName]=useState(""),[role,setRole]=useState(""),[message,setMessage]=useState(""),[rating,setRating]=useState(5),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState("");
-  useEffect(()=>{let alive=true;const load=async()=>{const {data,error}=await supabase.from("marketing_reviews").select("id,author_name,author_role,message,rating").eq("status","published").order("created_at",{ascending:false}).limit(12);if(alive){setLoading(false);setLoadError(!!error);if(!error)setReviews(data??[]);}};void load();const t=window.setInterval(load,30000);return()=>{alive=false;window.clearInterval(t);};},[]);
+  useEffect(()=>{let alive=true;const load=async()=>{const {data,error}=await supabase.from("marketing_reviews").select("id,author_name,author_role,message,rating").eq("status","published").order("created_at",{ascending:false}).limit(12);if(alive){setLoading(false);setLoadError(!!error);if(!error)setReviews(data??[]);}};const stop=livePlatformPolling("marketing_reviews",load,30000);return()=>{alive=false;stop();};},[]);
   useEffect(()=>{if(profile?.full_name)setName(profile.full_name);},[profile?.full_name]);
   async function submit(e:React.FormEvent){e.preventDefault();if(busy||!consent)return;setBusy(true);setFeedback("");try{const {error}=await supabase.from("marketing_reviews").insert({author_name:name.trim(),author_role:role.trim(),message:message.trim(),rating});if(error){setFeedback(error.code==="23505"?"You have already submitted a review. Contact support to update it.":error.message);return;}setFeedback("Thank you! Your review was submitted and will appear after approval.");setMessage("");setConsent(false);setShow(false);}finally{setBusy(false);}}
   return <section id="testimonials" className="bg-[color:color-mix(in_srgb,var(--color-surface-alt)_40%,transparent)] px-4 py-12 sm:px-6 sm:py-20"><div className="mx-auto max-w-6xl">

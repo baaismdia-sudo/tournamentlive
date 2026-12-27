@@ -1,4 +1,4 @@
-import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
+import {livePlatformPolling} from "../../../lib/observability/livePlatformPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import type { PricingPlan } from "../components/PricingCard";
@@ -52,7 +52,7 @@ export function usePricingPlans() {
         setPlans(mapped);setError(null);
         setIsLoading(false);
       });
-    const stop=foregroundPolling(load,15000);
+    const stop=livePlatformPolling("rental_plans",load,15000);
     return () => {
       mounted = false;stop();
     };

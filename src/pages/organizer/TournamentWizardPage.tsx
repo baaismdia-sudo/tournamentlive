@@ -1,3 +1,4 @@
+import {livePlatformPolling} from "../../lib/observability/livePlatformPolling";
 import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { safeImageUrl } from "../../features/publicSite/design";
 import { useState } from "react";
@@ -48,9 +49,12 @@ export default function TournamentWizardPage() {
   });
 
   useEffect(() => {
-    supabase.from("sports").select("id, name").eq("status", "active").order("sort_order").then(({ data,error }) => {setSports(data ?? []);setSportsError(error ? "Could not load sports. Refresh and try again." : data?.length ? "" : "No active sports are available. Contact the platform administrator.");});
-    supabase.from("rental_plans").select("id, name, duration").eq("is_active", true).order("sort_order").then(({ data }) => setPlans(data ?? []));
-  }, []);
+    let alive=true;
+    const loadSports=async()=>{const {data,error}=await supabase.from("sports").select("id, name").eq("status","active").order("sort_order");if(alive){if(!error)setSports(data??[]);setSportsError(error?"Could not load sports. Refresh and try again.":data?.length?"":"No active sports are available. Contact the platform administrator.");}};
+    const loadPlans=async()=>{const {data,error}=await supabase.from("rental_plans").select("id, name, duration").eq("is_active",true).order("sort_order");if(alive&&!error)setPlans(data??[]);};
+    const stopSports=livePlatformPolling("sports",loadSports),stopPlans=livePlatformPolling("rental_plans",loadPlans);
+    return()=>{alive=false;stopSports();stopPlans();};
+  },[]);
 
   const update = <K extends keyof CreateTournamentPayload>(key: K, value: CreateTournamentPayload[K]) =>
     setForm((f) => ({ ...f, [key]: value }));

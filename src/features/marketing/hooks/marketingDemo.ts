@@ -1,4 +1,4 @@
-import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
+import {livePlatformPolling} from "../../../lib/observability/livePlatformPolling";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 export type DemoClub = { name: string; short: string; color: string };
@@ -22,6 +22,6 @@ export function parseDemo(value: unknown): DemoConfig {
 }
 export function useMarketingDemo(){
   const [config,setConfig]=useState(DEFAULT_DEMO);
-  useEffect(()=>{let alive=true;const load=async()=>{const {data}=await supabase.from("system_settings").select("value").eq("key","marketing_demo").maybeSingle();if(alive&&data)setConfig(parseDemo(data.value));};const stop=foregroundPolling(load,30000);return()=>{alive=false;stop();};},[]);
+  useEffect(()=>{let alive=true;const load=async()=>{const {data}=await supabase.from("system_settings").select("value").eq("key","marketing_demo").maybeSingle();if(alive&&data)setConfig(parseDemo(data.value));};const stop=livePlatformPolling("settings",load,30000);return()=>{alive=false;stop();};},[]);
   return config;
 }

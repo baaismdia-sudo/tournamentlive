@@ -1,3 +1,4 @@
+import {livePlatformPolling} from "../../lib/observability/livePlatformPolling";
 import { Link, useSearchParams } from "react-router-dom";
 import { rentalRef, money, rentalDurations } from "../../lib/rentals";
 import { useEffect, useState } from "react";
@@ -29,8 +30,8 @@ export default function RentalEnquiryPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{id:string;whatsappUrl:string}|null>(null);
 
+  useEffect(() => {let alive=true; const load=async()=>{const {data,error}=await supabase.from("rental_plans").select("id, name, duration, price_cents, currency").eq("is_active", true).order("sort_order");if(alive&&!error)setPlans(data??[]);};const stop=livePlatformPolling("rental_plans",load);return()=>{alive=false;stop();};},[]);
   useEffect(() => {
-    supabase.from("rental_plans").select("id, name, duration, price_cents, currency").eq("is_active", true).order("sort_order").then(({ data }) => setPlans(data ?? []));
     if(profile) supabase.from("tournaments").select("id,name,sport,rental_plan_id,starts_at,ends_at").eq("organizer_id",profile.id).is("deleted_at", null).neq("status","suspended").then(({ data,error }) => {if(error){setError(error.message);return;}setTournaments(data??[]);const t=(data??[]).find(t=>t.id===requestedTournament);if(t)setForm(f=>({...f,tournamentId:t.id,tournamentName:t.name,sport:t.sport,rentalPlanId:t.rental_plan_id??f.rentalPlanId,tournamentStartsAt:t.starts_at?.slice(0,10)??"",tournamentEndsAt:t.ends_at?.slice(0,10)??""}));});
   }, [profile?.id,requestedTournament]);
 
