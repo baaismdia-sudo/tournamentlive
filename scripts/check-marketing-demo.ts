@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { DEFAULT_DEMO, parseDemo, parseDemoPreview, tournamentSlugFromLink } from "../src/features/marketing/hooks/marketingDemo";
+const origin="https://scorio.example";
+assert.equal(tournamentSlugFromLink(origin+"/tournament/ssl07",[origin]),"ssl07");
+assert.equal(tournamentSlugFromLink("/tournament/ncl/",[origin]),"ncl");
+for(const url of ["https://example.org/tournament/ssl07","javascript:alert(1)","//example.org/tournament/ssl07","/dashboard","/tournament/ssl07/admin","/tournament/ssl07?private=true","/tournament/%2fadmin"])assert.equal(tournamentSlugFromLink(url,[origin]),null);
+assert.deepEqual(parseDemoPreview(undefined),{slug:"",label:"",embed:true});
+assert.deepEqual(parseDemoPreview({slug:"ncl",label:" NCL ",embed:false}),{slug:"ncl",label:"NCL",embed:false});
+assert.equal(parseDemoPreview({slug:"https://example.org"}).slug,"");
+const config={...DEFAULT_DEMO,preview:{slug:"ncl",label:"",embed:true}};
+assert.equal(parseDemo(config),config);
+console.log("PASS: canonical links, unsafe links rejected, existing sample compatibility, preview configuration");

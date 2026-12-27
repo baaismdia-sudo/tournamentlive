@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 export type DemoClub = { name: string; short: string; color: string };
 export type DemoMatch = { home: number; away: number; score: string; detail: string };
-export type DemoConfig = { title: string; shortTitle: string; season: string; subtitle: string; clubs: DemoClub[]; matches: DemoMatch[]; standings: { played: number; points: number }[] };
+export type DemoPreview = { slug: string; label: string; embed: boolean };
+export type DemoConfig = { preview?: DemoPreview; title: string; shortTitle: string; season: string; subtitle: string; clubs: DemoClub[]; matches: DemoMatch[]; standings: { played: number; points: number }[] };
 export const DEFAULT_DEMO: DemoConfig = {
   title: "Indian Super League", shortTitle: "ISL", season: "2026–27", subtitle: "The beautiful game. Every match, every moment.",
   clubs: [
@@ -24,4 +25,52 @@ export function useMarketingDemo(){
   const [config,setConfig]=useState(DEFAULT_DEMO);
   useEffect(()=>{let alive=true;const load=async()=>{const {data}=await supabase.from("system_settings").select("value").eq("key","marketing_demo").maybeSingle();if(alive&&data)setConfig(parseDemo(data.value));};const stop=livePlatformPolling("settings",load,30000);return()=>{alive=false;stop();};},[]);
   return config;
+}
+
+export function parseDemoPreview(value: unknown): DemoPreview {
+  const empty = {slug:"",label:"",embed:true};
+  if (!value || typeof value !== "object") return empty;
+  const p = value as Partial<DemoPreview>;
+  return {slug:typeof p.slug==="string" && /^[a-z0-9][a-z0-9_-]{0,119}$/i.test(p.slug)?p.slug:"",label:typeof p.label==="string"?p.label.trim().slice(0,80):"",embed:p.embed!==false};
+}
+
+// Only accept canonical internal public tournament routes (not arbitrary iframe URLs).
+export function tournamentSlugFromLink(text:string, origins:string[]):string|null {
+  try {
+    const url=new URL(text.trim(),origins[0]);
+    if(!origins.includes(url.origin)||url.username||url.password||url.search||url.hash)return null;
+    return /^\/tournament\/([a-z0-9][a-z0-9_-]{0,119})\/?$/i.exec(url.pathname)?.[1]??null;
+  }catch{return null;}
+}
+
+export type PublicDemoTournament = {id:string;name:string;slug:string;season:string|null;status:string};
+export async function lookupPublicDemoTournament(slug:string):Promise<PublicDemoTournament|null>{
+  const {data,error}=await supabase.from("tournaments").select("id,name,slug,season,status").eq("slug",slug).eq("is_public",true).is("deleted_at",null).maybeSingle();
+  if(error)throw error;
+  if(!data)return null;
+  // Logged-in staff may be authorized to read private/expired rows. Verify the
+  // same visibility rule used for anonymous visitors before offering a demo.
+  const {data:visible,error:visibilityError}=await supabase.rpc("is_publicly_visible_tournament",{p_tournament_id:data.id});
+  if(visibilityError)throw visibilityError;
+  return visible===true?data:null;
+}
+
+export function useResolvedDemoPreview(config:DemoConfig){
+  const preview=parseDemoPreview(config.preview);
+  const [result,setResult]=useState<{slug:string;tournament:PublicDemoTournament|null}|null>(null);
+  useEffect(()=>{
+    if(!preview.slug)return;
+    let alive=true;
+    const load=async()=>{
+      try{
+        const tournament=await lookupPublicDemoTournament(preview.slug);
+        if(alive)setResult({slug:preview.slug,tournament});
+      }catch{if(alive)setResult({slug:preview.slug,tournament:null});}
+    };
+    const stop=livePlatformPolling("settings",load,15000);
+    return()=>{alive=false;stop();};
+  },[preview.slug]);
+  const tournament=preview.slug&&result?.slug===preview.slug?result.tournament:null;
+  const pending=Boolean(preview.slug&&result?.slug!==preview.slug);
+  return {pending,url:tournament?"/tournament/"+encodeURIComponent(tournament.slug):"/demo/tournament",label:(!preview.slug||tournament?preview.label:"")||(tournament?[tournament.name,tournament.season].filter(Boolean).join(" · "):config.shortTitle+" "+config.season),embed:preview.embed,tournament};
 }
