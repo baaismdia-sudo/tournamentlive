@@ -3,17 +3,19 @@ import { getErrorMessage } from "../../lib/errors";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { Drawer } from "../../features/admin/components/Drawer";
+import { TextField, SelectField, TextAreaField } from "../../features/admin/components/FormField";
 import { AdminDataTable, type Column } from "../../features/admin/components/AdminDataTable";
 
 interface SubscriptionRow {
-  id: string;
+  id: string; organizer_id:string; bundle_enquiry_id:string|null; rental_enquiry_id:string|null; slot_no:number|null; addon_used_hours:number;addon_limit_override:number|null;features_snapshot:string[]|null;
   status: "trialing" | "active" | "past_due" | "cancelled" | "expired";
   starts_at: string;
   ends_at: string | null;
   auto_renew: boolean; paused_at?:string|null;
   tournament_id:string|null; tournament:{name:string}|null;plan_name_snapshot:string|null;price_cents_snapshot:number|null;currency_snapshot:string|null;duration_snapshot:string|null;
   organizer: { full_name: string; email: string } | null;
-  plan: { name: string; price_cents: number; currency: string; duration: string } | null;
+  plan: { name: string; price_cents: number; currency: string; duration: string; addon_max_hours:number } | null;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -51,7 +53,7 @@ export default function AdminSubscriptionsPage() {
     let query = supabase
       .from("subscriptions")
       .select(
-        "id,status,starts_at,ends_at,auto_renew,paused_at,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,tournament:tournaments!subscriptions_tournament_id_fkey(name),organizer:profiles(full_name,email),plan:rental_plans(name,price_cents,currency,duration)",
+        "id,organizer_id,bundle_enquiry_id,rental_enquiry_id,slot_no,addon_used_hours,addon_limit_override,features_snapshot,status,starts_at,ends_at,auto_renew,paused_at,tournament_id,plan_name_snapshot,price_cents_snapshot,currency_snapshot,duration_snapshot,tournament:tournaments!subscriptions_tournament_id_fkey(name),organizer:profiles(full_name,email),plan:rental_plans(name,price_cents,currency,duration,addon_max_hours)",
         { count: "exact" }
       )
       .order("starts_at", { ascending: false })
@@ -79,6 +81,9 @@ export default function AdminSubscriptionsPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const [selected,setSelected]=useState<SubscriptionRow|null>(null),[options,setOptions]=useState<{id:string;name:string}[]>([]),[target,setTarget]=useState(""),[reason,setReason]=useState(""),[slotLimit,setSlotLimit]=useState("1"),[maxHours,setMaxHours]=useState("10"),[features,setFeatures]=useState(""),[editError,setEditError]=useState("");
+  async function openManage(row:SubscriptionRow){setSelected(row);setOptions([]);setTarget("");setReason("");setEditError("");setSlotLimit("1");setMaxHours(String(row.addon_limit_override??row.plan?.addon_max_hours??10));setFeatures((row.features_snapshot??[]).join(", "));const [t,e]=await Promise.all([supabase.from("tournaments").select("id,name").eq("organizer_id",row.organizer_id).is("deleted_at",null).neq("status","suspended"),supabase.from("rental_enquiries").select("slot_limit_snapshot").eq("id",row.bundle_enquiry_id??row.rental_enquiry_id??"00000000-0000-0000-0000-000000000000").maybeSingle()]);if(t.error||e.error)setEditError((t.error||e.error)!.message);else{setOptions(t.data??[]);setSlotLimit(String(e.data?.slot_limit_snapshot??1));}}
+  async function manage(kind:"replace"|"add"|"terms"){if(!selected||busy)return;setEditError("");if(!reason.trim()){setEditError("Enter the reason for this change.");return;}if(!window.confirm(kind==="replace"?"Replace this slot? Its old tournament data and archive will be retained.":"Apply this rental correction?"))return;setBusy(selected.id);try{const args=kind==="terms"?{p_subscription_id:selected.id,p_limit:Number(slotLimit),p_addon_limit:Number(maxHours),p_features:features.split(",").map(x=>x.trim()).filter(Boolean),p_reason:reason}:{p_subscription_id:selected.id,p_tournament_id:target,p_replace:kind==="replace",p_reason:reason};const {error}=await supabase.rpc(kind==="terms"?"admin_override_rental_terms":"admin_assign_rental_slot",args);if(error)throw error;setSelected(null);notify("Rental updated.");await load();}catch(e){setEditError(getErrorMessage(e));}finally{setBusy("");}}
   const [busy,setBusy] = useState("");
   const act = async (row:SubscriptionRow, kind:"extend"|"suspend"|"pause"|"resume"|"cancel") => {
     if(busy)return;
@@ -99,13 +104,13 @@ export default function AdminSubscriptionsPage() {
         </div>
       ),
     },
-    {header:"Tournament",render:r=>r.tournament?.name??"Legacy / unlinked"},
+    {header:"Tournament",render:r=><div>{r.tournament?.name??"Deleted / unlinked"}{r.slot_no&&<p className="text-xs text-[var(--color-muted)]">Slot {r.slot_no} · +{r.addon_used_hours}h</p>}</div>},
     {
       header: "Plan",
       render: (r) => (
         <div>
           <div>{r.plan_name_snapshot??r.plan?.name??"—"}</div>
-          <div className="text-xs text-[var(--color-muted)]">{r.price_cents_snapshot==null?"Legacy amount not recorded":money(r.price_cents_snapshot,r.currency_snapshot??"INR")} · {rentalDurations[r.duration_snapshot??r.plan?.duration??""]??"—"}</div>
+          <div className="text-xs text-[var(--color-muted)]">{r.bundle_enquiry_id&&r.slot_no!=null&&r.price_cents_snapshot===0?"Included slot":r.price_cents_snapshot==null?"Legacy amount not recorded":money(r.price_cents_snapshot,r.currency_snapshot??"INR")} · {rentalDurations[r.duration_snapshot??r.plan?.duration??""]??"—"}</div>
         </div>
       ),
     },
@@ -124,6 +129,7 @@ export default function AdminSubscriptionsPage() {
       header: "Actions",
       render: (r) => (
         <div className="flex flex-wrap gap-2 text-xs font-medium">
+          {(r.bundle_enquiry_id||r.rental_enquiry_id)&&r.status!=="cancelled"&&<button disabled={!!busy} onClick={()=>void openManage(r)} className="text-[var(--color-primary-ink)] hover:underline">Manage slots / terms</button>}
           {r.tournament_id&&["active","trialing","expired"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"extend")} className="text-[var(--color-primary-ink)] hover:underline">Extend</button>}
           {r.status==="active"&&r.tournament_id&&<button disabled={busy===r.id} onClick={()=>act(r,"pause")} className="text-[var(--color-warning)] hover:underline">Pause time</button>}
           {["active","trialing"].includes(r.status)&&<button disabled={busy===r.id} onClick={()=>act(r,"suspend")} className="text-[var(--color-warning)] hover:underline">Suspend</button>}
@@ -169,6 +175,12 @@ export default function AdminSubscriptionsPage() {
         onPageChange={setPage}
         emptyLabel="No subscriptions found"
       />
+      <Drawer open={!!selected} onClose={()=>{if(!busy)setSelected(null);}} title="Manage rental assignment">{selected&&<div className="space-y-4 text-sm">
+        <p className="font-semibold">{selected.tournament?.name??"Deleted / unlinked tournament"} · {selected.plan_name_snapshot??selected.plan?.name}</p>{editError&&<p role="alert" className="text-[var(--color-danger)]">{editError}</p>}
+        <TextAreaField label="Reason (required for all changes)" value={reason} onChange={setReason}/>
+        <section className="space-y-3 rounded-lg border border-[var(--color-border)] p-3"><h3 className="font-semibold">Change tournament assignment</h3><SelectField label="Select organizer tournament" value={target} onChange={setTarget} options={[{value:"",label:"Select tournament"},...options.filter(t=>t.id!==selected.tournament_id).map(t=>({value:t.id,label:t.name}))]}/><div className="flex flex-wrap gap-2"><button disabled={!!busy||!target} onClick={()=>void manage("replace")} className="rounded-lg border border-[var(--color-border)] px-3 py-2 disabled:opacity-50">Replace this slot</button><button disabled={!!busy||!target||!selected.bundle_enquiry_id} onClick={()=>void manage("add")} className="rounded-lg border border-[var(--color-border)] px-3 py-2 disabled:opacity-50">Fill unused slot</button></div><p className="text-xs text-[var(--color-muted)]">No extra payment is recorded, and previous tournament data is retained. Expiry is unchanged.</p></section>
+        <section className="space-y-3 rounded-lg border border-[var(--color-border)] p-3"><h3 className="font-semibold">Override contract entitlements</h3><TextField label="Allowed tournament slots" type="number" value={slotLimit} onChange={setSlotLimit}/><TextField label="Maximum add-on hours per slot" type="number" value={maxHours} onChange={setMaxHours}/><TextAreaField label="Feature keys (comma-separated)" value={features} onChange={setFeatures}/><button disabled={!!busy} onClick={()=>void manage("terms")} className="w-full rounded-lg bg-[var(--color-primary)] px-3 py-2 text-[var(--color-on-primary)] disabled:opacity-50">Save entitlement override</button></section>
+      </div>}</Drawer>
     </>
   );
 }

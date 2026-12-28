@@ -1,4 +1,4 @@
-export const rentalDurations: Record<string,string> = {"1_day":"1 day","3_day":"3 days","1_week":"1 week","2_week":"2 weeks","1_month":"30 days","3_month":"3 months","6_month":"6 months","1_year":"1 year","custom":"Custom duration","unlimited":"Unlimited"};
+export const rentalDurations: Record<string,string> = {"hours":"Hour extension","1_day":"1 day","3_day":"3 days","1_week":"1 week","2_week":"2 weeks","1_month":"30 days","3_month":"3 months","6_month":"6 months","1_year":"1 year","custom":"Custom duration","unlimited":"Unlimited"};
 export const rentalStages: Record<string,string> = {pending:"Request received",contacted:"WhatsApp discussion",payment_pending:"Awaiting payment",approved:"Payment verified",activated:"Rental confirmed",rejected:"Declined",declined:"Declined",cancelled:"Cancelled",expired:"Expired"};
 export function rentalRef(id:string){return `RNT-${id.toUpperCase()}`;}
 export function money(amount:number|null|undefined,currency="INR"){if(amount==null)return "—";try{return new Intl.NumberFormat("en-IN",{style:"currency",currency}).format(amount/100);}catch{return `${currency} ${(amount/100).toFixed(2)}`;}}

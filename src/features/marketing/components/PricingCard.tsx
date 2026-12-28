@@ -8,6 +8,7 @@ export interface PricingPlan {
   currency: string;
   duration: string;
   features: string[];
+  addons?:Record<string,number>; addonMaxHours?:number;
   isPopular?: boolean;
   discountBadge?: string;
 }
@@ -53,6 +54,7 @@ export function PricingCard({ plan, index = 0 }: { plan: PricingPlan; index?: nu
           </li>
         ))}
       </ul>
+      {!!plan.addonMaxHours&&!!Object.keys(plan.addons??{}).length&&<div className="mt-4 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-muted)]"><p className="font-semibold">Extend an already rented tournament</p><p>{Object.entries(plan.addons??{}).map(([h,v])=>h+"h "+formatPrice(v,plan.currency)).join(" · ")}</p><p>Up to {plan.addonMaxHours} hours per tournament</p></div>}
       <Button to="/register" variant={plan.isPopular ? "primary" : "ghost"} className="mt-6 w-full">
         Get started
       </Button>

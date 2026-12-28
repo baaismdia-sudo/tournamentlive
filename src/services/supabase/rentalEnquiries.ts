@@ -5,6 +5,10 @@ import { log, startRequest, describeError } from "../../lib/observability/logger
 export interface EnquiryInput {
   rentalPlanId: string;
   tournamentId: string;
+  slotTournamentIds?: string[];
+  slotNames?:string[];
+  addonSubscriptionId?:string;
+  addonHours?:number;
   requestedStartAt?: string;
   fullName: string;
   organizationName: string;
@@ -43,13 +47,15 @@ export async function submitRentalEnquiry(input: EnquiryInput): Promise<{ whatsa
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Not authenticated");
 
-  const { data: plan, error: planError } = await supabase.from("rental_plans").select("name, price_cents, currency, duration").eq("id", input.rentalPlanId).single();
+  const { data: plan, error: planError } = input.addonSubscriptionId ? {data:null,error:null} : await supabase.from("rental_plans").select("name, price_cents, currency, duration").eq("id", input.rentalPlanId).single();
   if (planError) req.warn("rental.enquiry.plan_lookup_failed", { errorCode: describeError(planError).errorCode });
 
   const { data: enquiry, error } = await supabase.from("rental_enquiries").insert({
     organizer_id: userData.user.id,
     rental_plan_id: input.rentalPlanId,
     tournament_id: input.tournamentId,
+    slot_tournament_ids: input.slotTournamentIds??[input.tournamentId],
+    addon_subscription_id:input.addonSubscriptionId??null,addon_hours:input.addonHours??null,
     requested_start_at: input.requestedStartAt || null,
     organization_name: input.organizationName,
     contact_name: input.fullName,
@@ -89,12 +95,12 @@ export async function submitRentalEnquiry(input: EnquiryInput): Promise<{ whatsa
     "",
     `Name: ${input.fullName}`,
     `Organization: ${input.organizationName}`,
-    `Tournament: ${input.tournamentName}`,
+    `Tournament(s): ${input.slotNames?.join(", ")||input.tournamentName}`,
     `Sport: ${input.sport}`,
     `Rental Plan: ${enquiry.quoted_plan_name ?? plan?.name ?? "—"}`,
     `Quoted price: ${money(enquiry.quoted_price_cents ?? plan?.price_cents,enquiry.quoted_currency ?? plan?.currency ?? "INR")}`,
     ...(enquiry.coupon_code ? [`Coupon: ${enquiry.coupon_code} (saved ${money(enquiry.coupon_discount_cents,enquiry.quoted_currency)})`] : []),
-    `Duration: ${rentalDurations[enquiry.quoted_duration ?? plan?.duration] ?? "—"}`,
+    `Duration: ${input.addonHours?input.addonHours+" hours":rentalDurations[enquiry.quoted_duration ?? plan?.duration] ?? "—"}`,
     `Requested activation: ${input.requestedStartAt ? new Date(input.requestedStartAt).toLocaleString("en-IN") : "As soon as possible"}`,
     `Start Date: ${input.tournamentStartsAt || "—"}`,
     `End Date: ${input.tournamentEndsAt || "—"}`,

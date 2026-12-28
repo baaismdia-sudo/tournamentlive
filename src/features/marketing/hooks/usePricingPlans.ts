@@ -29,7 +29,7 @@ export function usePricingPlans() {
     let mounted = true;
     const load=()=>supabase
       .from("rental_plans")
-      .select("id, name, slug, duration, custom_duration_days, price_cents, currency, features")
+      .select("id, name, slug, duration, custom_duration_days, price_cents, currency, features, max_tournaments, tier, addon_prices, addon_max_hours")
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
       .then(({ data, error: fetchError }) => {
@@ -45,8 +45,9 @@ export function usePricingPlans() {
           priceCents: row.price_cents,
           currency: row.currency,
           duration: row.duration === "custom" ? (row.custom_duration_days ? `${row.custom_duration_days} day${row.custom_duration_days===1?"":"s"}` : "custom period") : DURATION_LABEL[row.duration] ?? row.duration,
-          features: Array.isArray(row.features) ? row.features.filter((f): f is string => typeof f === "string") : [],
-          isPopular: row.slug === "1-week",
+          features: [`${row.max_tournaments??1} tournament${(row.max_tournaments??1)>1?"s":""} per rental`,...(Array.isArray(row.features) ? row.features.filter((f): f is string => typeof f === "string") : [])],
+          isPopular: row.slug === "scorio-essential-1_week",
+          addons:row.addon_prices as Record<string,number>,addonMaxHours:row.addon_max_hours,
           discountBadge: row.duration === "unlimited" ? "Best value" : undefined,
         }));
         setPlans(mapped);setError(null);
