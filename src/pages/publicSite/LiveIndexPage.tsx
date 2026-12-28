@@ -1,3 +1,4 @@
+import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useSiteContext } from "../../features/publicSite/hooks/useSiteContext";
@@ -15,16 +16,23 @@ export default function LiveIndexPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase
+    let active=true;
+    const load=async()=>{
+    await supabase
       .from("matches")
       .select("id, status, scheduled_at, home_score, away_score, home:teams!matches_home_team_id_fkey(name, logo_url), away:teams!matches_away_team_id_fkey(name, logo_url)")
       .eq("tournament_id", tournament.id)
       .in("status", archived?["live","half_time","extra_time","penalty_shootout","warm_up","scheduled","completed"]:["live", "half_time", "extra_time", "penalty_shootout", "warm_up", "scheduled"])
       .order("scheduled_at")
-      .then(({ data }) => {
+      .then(({ data,error }) => {
+        if(!active)return;
+        if(error){setIsLoading(false);return;}
         setMatches(data ?? []);
         setIsLoading(false);
       });
+    };
+    const stop=tournamentRealtime(tournament.id,"LiveIndexPage",["matches"],load);
+    return()=>{active=false;stop();};
   }, [tournament.id, archived]);
 
   return (

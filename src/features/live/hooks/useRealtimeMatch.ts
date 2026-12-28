@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import {foregroundPolling} from "../../../lib/observability/foregroundPolling";
+import {newerRow,upsertTimeline} from "./realtimeRows";
 import { supabase } from "../../../lib/supabaseClient";
 
 export interface MatchRow {
   id: string;
+  updated_at?: string;
   tournament_id: string;
   home_team_id: string | null;
   away_team_id: string | null;
@@ -81,6 +83,7 @@ export function useRealtimeMatch(matchId: string | undefined) {
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const requestVersion = useRef(0);
+  const incoming = useRef(0);
   const inFlight = useRef<{id:string;version:number;pending:boolean;promise:Promise<void>} | null>(null);
   const activeMatch = useRef(matchId);
   activeMatch.current = matchId;
@@ -97,6 +100,7 @@ export function useRealtimeMatch(matchId: string | undefined) {
     const run = async () => {
       do {
         entry.pending = false;
+        const before = incoming.current;
         const [matchRes, scoreRes, eventsRes, commentaryRes] = await Promise.all([
           supabase.from("matches").select("*").eq("id", matchId).maybeSingle(),
           supabase.from("live_scores").select("*").eq("match_id", matchId).maybeSingle(),
@@ -104,6 +108,8 @@ export function useRealtimeMatch(matchId: string | undefined) {
           supabase.from("commentary").select("*").eq("match_id", matchId).order("created_at", { ascending: false }),
         ]);
         if (activeMatch.current !== matchId || version !== requestVersion.current) return;
+        // A newer WAL event arrived while the snapshot was in flight. Never replace it with older data.
+        if (before !== incoming.current) { entry.pending = true; continue; }
         if(!matchRes.error&&!matchRes.data){setMatch(null);setLiveScore(null);setEvents([]);setCommentary([]);setIsLoading(false);return;}
         if (matchRes.data) setMatch(matchRes.data as MatchRow);
         if (!scoreRes.error) setLiveScore(scoreRes.data as LiveScoreRow | null);
@@ -130,6 +136,22 @@ export function useRealtimeMatch(matchId: string | undefined) {
     fetchSnapshot();
 
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Use already-authorized Postgres Changes records directly. Only re-read
+    // on incomplete records, deletes, reconnect, or periodic reconciliation.
+    const apply = (table: string, payload: {eventType:string;new:Record<string,unknown>}) => {
+      if (!active) return;
+      const row = payload.new;
+      if (payload.eventType === "DELETE" || !row || typeof row.id !== "string") { refresh(); return; }
+      if (table === "matches" ? row.id !== matchId : row.match_id !== matchId) return;
+      if ((table === "matches" || table === "live_scores") && (typeof row.home_score !== "number" || typeof row.away_score !== "number")) { refresh(); return; }
+      if (table === "live_scores" && (!row.sport_state || typeof row.sport_state !== "object")) { refresh(); return; }
+      if ((table === "match_events" || table === "commentary") && typeof row.created_at !== "string") { refresh(); return; }
+      ++incoming.current;
+      if (table === "matches") setMatch(old => newerRow(old, row as unknown as MatchRow));
+      if (table === "live_scores") setLiveScore(old => newerRow(old, row as unknown as LiveScoreRow));
+      if (table === "match_events") setEvents(old => upsertTimeline(old,row as unknown as MatchEventRow,true));
+      if (table === "commentary") setCommentary(old => upsertTimeline(old,row as unknown as CommentaryRow,false));
+    };
     const refresh = () => {
       if (!active) return;
       clearTimeout(timer);
@@ -137,10 +159,10 @@ export function useRealtimeMatch(matchId: string | undefined) {
     };
     const channel = supabase
       .channel(`match:${matchId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_scores", filter: `match_id=eq.${matchId}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "match_events", filter: `match_id=eq.${matchId}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "commentary", filter: `match_id=eq.${matchId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, payload => apply("matches",payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_scores", filter: `match_id=eq.${matchId}` }, payload => apply("live_scores",payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "match_events", filter: `match_id=eq.${matchId}` }, payload => apply("match_events",payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "commentary", filter: `match_id=eq.${matchId}` }, payload => apply("commentary",payload))
       .subscribe((status) => {
         if (!active) return;
         setIsConnected(status === "SUBSCRIBED");

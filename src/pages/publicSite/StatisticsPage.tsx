@@ -1,4 +1,4 @@
-import {foregroundPolling} from "../../lib/observability/foregroundPolling";
+import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import {useEffect,useMemo,useState} from "react";
 import {Link} from "react-router-dom";
@@ -40,7 +40,7 @@ export default function StatisticsPage(){
  const next=keys.map(statKey=>({statKey,label:labels[statKey]??config.statLabels[statKey],metric:config.statLabels[statKey]??statKey,rows:[...(maps.get(statKey)?.values()??[])].sort((a,b)=>b.total-a.total||a.full_name.localeCompare(b.full_name)||a.player_id.localeCompare(b.player_id))})).filter(b=>labels[b.statKey]||b.rows.length);
  if(active){setBoards(next);setError("");setUpdated(new Date());}
  }catch(e){if(active)setError((e as Error)?.message||"Could not load statistics");}finally{busy=false;if(active)setLoading(false);}};
- const stop=foregroundPolling(load,20000);return()=>{active=false;stop();};},[tournament.id,config,revision]);
+ const stop=tournamentRealtime(tournament.id,"statistics",["matches"],load,20000);return()=>{active=false;stop();};},[tournament.id,config,revision]);
  const teams=useMemo(()=>Array.from(new Map(boards.flatMap(b=>b.rows.map(r=>[r.team_id,r.team] as const))).entries()).sort((a,b)=>a[1].localeCompare(b[1])),[boards]);
  useEffect(()=>{if(category!=="all"&&!boards.some(b=>b.statKey===category))setCategory("all");if(team!=="all"&&!teams.some(([id])=>id===team))setTeam("all");},[boards,teams,category,team]);
  const totalPlayers=new Set(boards.flatMap(b=>b.rows.map(r=>r.player_id))).size;

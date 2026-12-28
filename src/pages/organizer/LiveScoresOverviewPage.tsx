@@ -1,3 +1,4 @@
+import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Radio, Eye, Gamepad2 } from "lucide-react";
@@ -47,12 +48,8 @@ export default function LiveScoresOverviewPage() {
       setMatches((data ?? []) as unknown as MatchRow[]);
       setIsLoading(false);
     }
-    void load();
-    const channel = supabase.channel("organizer-scores:" + selectedId)
-      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: "tournament_id=eq." + selectedId }, () => void load())
-      .subscribe(status => { if (status === "SUBSCRIBED") void load(); });
-    const timer = window.setInterval(load, 30000);
-    return () => { active = false; window.clearInterval(timer); void supabase.removeChannel(channel); };
+    const stop=tournamentRealtime(selectedId,"organizer-scores",["matches"],load);
+    return()=>{active=false;stop();};
   }, [selectedId,inPlayOnly]);
 
   if (tournamentsLoading) return null;

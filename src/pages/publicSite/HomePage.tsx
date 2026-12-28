@@ -1,3 +1,4 @@
+import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
 import { useEffect, useState } from "react";
@@ -47,7 +48,7 @@ export default function HomePage() {
       if(!roundsRes.error)setRounds(roundsRes.data??[]);
       setLeaders(boards);
     };
-    const stop=foregroundPolling(load,30000);
+    const stop=tournamentRealtime(tournament.id,"home-standings",["standings"],load,30000);
     return()=>{active=false;stop();};
   },[tournament.id,tournament.sport]);
   useEffect(() => {
@@ -97,9 +98,8 @@ export default function HomePage() {
       if(!completed.error)setResults(completed.data??[]);
     };
     const load=()=>pending??(pending=query().finally(()=>{pending=null;}));
-    const channel = supabase.channel(`home-matches:${tournament.id}`).on("postgres_changes",{event:"*",schema:"public",table:"matches",filter:`tournament_id=eq.${tournament.id}`},()=>void load()).subscribe();
-    const stop=foregroundPolling(load,30000);
-    return()=>{active=false;stop();void supabase.removeChannel(channel);};
+    const stop=tournamentRealtime(tournament.id,"home-matches",["matches"],load,30000);
+    return()=>{active=false;stop();};
   },[tournament.id]);
 
   return <PremiumHome tournament={tournament} theme={theme} settings={siteSettings} data={{streams,stats,liveMatches,upcomingMatches,results,teams,players,news,sponsors,galleryImages,standings,leaders,rounds}} />;

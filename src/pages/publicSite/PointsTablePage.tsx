@@ -1,3 +1,4 @@
+import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import {ExportMenu} from "../../features/shared/components/ExportMenu";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -15,11 +16,18 @@ export default function PointsTablePage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase.from("standings").select("*, teams(name, logo_url)").eq("tournament_id", tournament.id).order("rank", { ascending: true, nullsFirst: false }).then(({ data }) => {
+    let active=true;
+    const load=async()=>{
+    await supabase.from("standings").select("*, teams(name, logo_url)").eq("tournament_id", tournament.id).order("rank", { ascending: true, nullsFirst: false }).then(({ data,error }) => {
+      if(!active)return;
+        if(error){setIsLoading(false);return;}
       setRows(data ?? []);
       setIsLoading(false);
     });
-    supabase.from("groups").select("id, name").eq("tournament_id", tournament.id).then(({ data }) => setGroups(data ?? []));
+    await supabase.from("groups").select("id, name").eq("tournament_id", tournament.id).then(({ data,error }) => {if(active&&!error)setGroups(data??[]);});
+    };
+    const stop=tournamentRealtime(tournament.id,"PointsTablePage",["standings"],load);
+    return()=>{active=false;stop();};
   }, [tournament.id]);
 
   const filtered = groupFilter ? rows.filter((r) => r.group_id === groupFilter) : rows;
