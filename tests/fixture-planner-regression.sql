@@ -1,0 +1,21 @@
+begin;
+select set_config('scorio.owner',(select p.id::text from public.profiles p join public.roles r on p.role_id=r.id where r.name='organizer' and p.status='active' limit 1),true),set_config('scorio.t',gen_random_uuid()::text,true);
+insert into public.tournaments(id,organizer_id,name,slug,sport,status,is_public) values(current_setting('scorio.t')::uuid,current_setting('scorio.owner')::uuid,'Fixture regression','test-'||current_setting('scorio.t'),'football','draft',false);
+insert into public.tournament_settings(tournament_id,format) values(current_setting('scorio.t')::uuid,'league');
+insert into public.teams(tournament_id,name,slug) select current_setting('scorio.t')::uuid,'Test '||x,'test-'||x from generate_series(1,4) x;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('scorio.owner'),true),set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('scorio.owner'),'role','authenticated')::text,true);
+do $$ declare t uuid:=current_setting('scorio.t')::uuid; ids uuid[]; c jsonb; r jsonb; f uuid; rev integer; begin
+select array_agg(id order by name) into ids from public.teams where tournament_id=t;
+c:=jsonb_build_object('format','league_playoffs','legs',1,'qualifiers',4,'thirdPlace',false,'seeds',to_jsonb(ids),'win',3,'draw',1,'loss',0,'tieBreak','difference','start','','minutes',60,'gap',15,'venue','Test','scheduleUtc','');
+r:=jsonb_build_array(jsonb_build_object('name','Matchday 1','stage','league','pairs',jsonb_build_array(jsonb_build_object('home',ids[1],'away',ids[4]),jsonb_build_object('home',ids[2],'away',ids[3]))));
+rev:=public.save_fixture_plan(t,0,c,r);
+if rev<>1 or (select count(*) from public.matches where tournament_id=t)<>2 then raise exception 'Generation failed';end if;
+begin perform public.save_fixture_plan(t,0,c,r);raise exception 'TEST_FAIL stale revision';exception when others then if sqlerrm like 'TEST_FAIL%' then raise;end if;end;
+begin perform public.save_fixture_plan(t,1,c,r);raise exception 'TEST_FAIL incomplete';exception when others then if sqlerrm like 'TEST_FAIL%' then raise;end if;end;
+select id into f from public.fixtures where tournament_id=t;
+perform public.edit_fixture_round(f,'Matchday 1',now(),'Updated');
+if (select count(*) from public.matches where fixture_id=f and venue='Updated')<>2 then raise exception 'Edit failed';end if;
+begin delete from public.fixtures where id=f;raise exception 'TEST_FAIL deletion';exception when others then if sqlerrm like 'TEST_FAIL%' then raise;end if;end;
+end $$;
+reset role;rollback;select 'PASS: generation, stale revision, incomplete stage, editing, deletion protection' result;

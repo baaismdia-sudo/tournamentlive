@@ -6,6 +6,7 @@ export interface SiteOutletContext {
   theme: SiteTheme | null;
   siteSettings: SiteSettingsRow | null;
   seo: SeoSettingsRow | null;
+  entitled?: (feature:string)=>boolean;
 }
 
 export function useSiteContext() {

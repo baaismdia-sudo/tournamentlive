@@ -1,3 +1,4 @@
+import {PlanFeaturePicker} from "../../features/admin/components/PlanFeaturePicker";
 import { rentalDurations, money } from "../../lib/rentals";
 import { useState } from "react";
 import { Copy } from "lucide-react";
@@ -228,7 +229,7 @@ export default function RentalPlansPage() {
           <TextField label="Maximum total add-on hours per tournament" type="number" value={form.addon_max_hours} onChange={v=>setForm(f=>({...f,addon_max_hours:v}))}/>
           <p className="text-xs text-[var(--color-muted)]">Feature and slot changes apply to new contracts. Existing contracts can be overridden in Tournament rentals.</p>
           <TextField label="Max teams (blank = unlimited)" type="number" value={form.max_teams} onChange={(v) => setForm((f) => ({ ...f, max_teams: v }))} />
-          <TextField label="Features (comma-separated)" value={form.features} onChange={(v) => setForm((f) => ({ ...f, features: v }))} />
+          <PlanFeaturePicker value={form.features} onChange={v=>setForm(f=>({...f,features:v}))}/>
           <TextField label="Sort order" type="number" value={String(form.sort_order)} onChange={(v) => setForm((f) => ({ ...f, sort_order: Number(v) }))} />
           <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} className="rounded" />

@@ -8,7 +8,7 @@ export interface CreateTournamentPayload {
   season: string;
   logoUrl: string;
   bannerUrl: string;
-  format: "league" | "knockout" | "round_robin" | "groups_knockout" | "double_elimination" | "custom";
+  format: "league" | "knockout" | "round_robin" | "groups_knockout" | "double_elimination" | "league_playoffs" | "ipl_playoffs" | "custom";
   registrationStart: string;
   registrationEnd: string;
   startsAt: string;

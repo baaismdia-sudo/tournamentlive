@@ -20,6 +20,8 @@ const FORMATS = [
   { value: "round_robin", label: "Round Robin" },
   { value: "groups_knockout", label: "Group Stage + Knockout" },
   { value: "double_elimination", label: "Double Elimination" },
+  { value: "league_playoffs", label: "League + Playoffs (Top 4/6/8)" },
+  { value: "ipl_playoffs", label: "Cricket Playoffs (IPL-style)" },
   { value: "custom", label: "Custom" },
 ];
 

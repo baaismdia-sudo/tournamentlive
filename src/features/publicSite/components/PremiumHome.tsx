@@ -19,14 +19,15 @@ export type HomeData = {
   stats: {teams:number|null;matches:number|null};
 };
 type Settings = Pick<SiteSettingsRow,"site_title"|"tagline"|"show_sponsors"|"show_gallery"|"show_news"|"show_live_stream"|"homepage_sections">;
-export function PremiumHome({tournament,theme,settings,data,preview=false}: {tournament: SiteTournament;theme: SiteTheme|null;settings: Settings|null;data:HomeData;preview?:boolean}) {
+export function PremiumHome({tournament,theme,settings,data,preview=false,entitled=()=>true}: {tournament: SiteTournament;theme: SiteTheme|null;settings: Settings|null;data:HomeData;preview?:boolean;entitled?:(key:string)=>boolean}) {
   const slug = tournament.slug, base = `/tournament/${slug}`, name = settings?.site_title || tournament.name;
   const design = getDesign(theme);
   const archived=!preview&&isTournamentArchive(tournament);
   if(archived)data={...data,liveMatches:data.liveMatches.map(m=>({...m,status:"archived"})),streams:[]};
   const cover = design.banner_url || safeImageUrl(tournament.cover_image_url);
-  const visible = resolveSections(settings?.homepage_sections).filter(s=>s.visible);
-  const featured = data.liveMatches[0] ?? data.upcomingMatches[0] ?? data.results[0];
+  const keys:Record<string,string>={live_matches:"live_scoring",live:"live_scoring",upcoming:"fixtures",upcoming_fixtures:"fixtures",upcoming_matches:"fixtures",latest_results:"results",results:"results",standings:"points_table",featured_teams:"teams_players",featured_players:"teams_players",leaders:"statistics",rounds:"fixtures",news:"news",gallery:"gallery",sponsors:"sponsors",streams:"live_streaming",custom_content:"advanced_website_studio"};
+  const visible = resolveSections(settings?.homepage_sections).filter(s=>s.visible&&(!keys[s.key]||entitled(keys[s.key])));
+  const featured = (entitled("live_scoring")?data.liveMatches[0]:undefined) ?? (entitled("fixtures")?data.upcomingMatches[0]:undefined) ?? (entitled("results")?data.results[0]:undefined);
   const link = (path:string) => `${base}/${path}`;
   const studio=getStudio(theme);
   function section(s:HomepageSection) {
@@ -50,7 +51,7 @@ export function PremiumHome({tournament,theme,settings,data,preview=false}: {tou
           {featured ? <><div className="sp-feature-top"><span>{data.liveMatches.length?(archived?"LAST RECORDED SCORE":<><span className="sp-live-dot"/> LIVE NOW</>):data.upcomingMatches.length?"NEXT MATCH":"LATEST RESULT"}</span><Trophy size={16}/></div><MatchCard match={featured}/></> : <div className="sp-feature-empty"><div className="sp-emblem">{(safeImageUrl(studio.logo_url)||tournament.logo_url)?<img src={safeImageUrl(studio.logo_url)||tournament.logo_url||""} alt=""/>:<Trophy size={41}/>}</div><strong>{name}</strong><span>{tournament.season || tournament.sport}</span><Link to={link("teams")}>Explore teams <ArrowUpRight size={15}/></Link></div>}
         </aside>
       </section>;
-      case "quick_stats": return <section className="sp-overview">{[{label:"Teams",value:data.stats.teams,icon:Users,path:"teams"},{label:"Matches",value:data.stats.matches,icon:CalendarDays,path:"fixtures"},{label:archived?"Last recorded":"Live now",value:data.liveMatches.length,icon:Radio,path:"live"},{label:"Sponsors",value:data.sponsors.length,icon:Shield,path:"sponsors"}].filter(v=>v.path!=="sponsors"||settings?.show_sponsors!==false).map(({label,value,icon:Icon,path})=><Link key={label} to={link(path)}><span className="sp-stat-icon"><Icon size={19}/></span><div><strong>{value??"—"}</strong><span>{label}</span></div><ChevronRight className="sp-stat-arrow" size={15}/></Link>)}</section>;
+      case "quick_stats": return <section className="sp-overview">{[{label:"Teams",value:data.stats.teams,icon:Users,path:"teams"},{label:"Matches",value:data.stats.matches,icon:CalendarDays,path:"fixtures"},{label:archived?"Last recorded":"Live now",value:data.liveMatches.length,icon:Radio,path:"live"},{label:"Sponsors",value:data.sponsors.length,icon:Shield,path:"sponsors"}].filter(v=>(v.path!=="sponsors"||settings?.show_sponsors!==false)&&entitled(({teams:"teams_players",fixtures:"fixtures",live:"live_scoring",sponsors:"sponsors"} as Record<string,string>)[v.path])).map(({label,value,icon:Icon,path})=><Link key={label} to={link(path)}><span className="sp-stat-icon"><Icon size={19}/></span><div><strong>{value??"—"}</strong><span>{label}</span></div><ChevronRight className="sp-stat-arrow" size={15}/></Link>)}</section>;
       case "live_matches": return matches(data.liveMatches,archived?"Last recorded scores":"Live scores","live");
       case "upcoming_matches": return matches(data.upcomingMatches,"Upcoming fixtures","fixtures",true);
       case "latest_results": return matches(data.results,"Latest results","results");

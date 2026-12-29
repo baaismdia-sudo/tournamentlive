@@ -23,6 +23,12 @@ export default function PublicSiteLayout() {
   const [customLinks, setCustomLinks] = useState<{ tournamentId: string; links: NavigationLink[] } | null>(null);
   const lastView = useRef("");
   const tournamentId = tournament?.id;
+  const [siteFeatures,setSiteFeatures]=useState<{id:string;features:string[]|null}|null>(null);
+  useEffect(()=>{if(!tournamentId)return;let active=true;const load=async()=>{const {data,error}=await supabase.rpc("public_site_features",{p_tournament_id:tournamentId});if(active&&!error)setSiteFeatures({id:tournamentId,features:Array.isArray(data)?data:null});};const stop=foregroundPolling(load,10000);return()=>{active=false;stop();};},[tournamentId]);
+  const entitled=(feature:string)=>siteFeatures?.id!==tournamentId||siteFeatures?.features==null||siteFeatures.features.includes(feature);
+  const whiteLabel=siteFeatures?.id===tournamentId&&siteFeatures?.features?.includes("white_label");
+  const pageFeatures:Record<string,string>={"live":"live_scoring","fixtures":"fixtures","results":"results","points-table":"points_table","teams":"teams_players","players":"teams_players","statistics":"statistics","news":"news","gallery":"gallery","sponsors":"sponsors","page":"advanced_website_studio","downloads":"standard_downloads"};
+
 
   useEffect(() => {
     if (!tournamentId || !tournament?.slug) return;
@@ -94,6 +100,7 @@ export default function PublicSiteLayout() {
     );
   }
 
+  if (!entitled("public_website")&&!isTournamentArchive(tournament)) return <div className="flex min-h-screen items-center justify-center p-6"><div className="max-w-md rounded-2xl border border-[var(--color-border)] p-6 text-center"><Trophy className="mx-auto mb-3" size={36}/><h1 className="font-heading text-xl font-bold">Tournament website unavailable</h1><p className="mt-2 text-sm text-[var(--color-muted)]">The current rental does not include a public website.</p></div></div>;
   if (siteSettings?.maintenance_mode && !isTournamentArchive(tournament)) {
     return (
       <div style={cssVars} data-public-theme={mode} className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--color-background)] p-6 text-center">
@@ -106,7 +113,7 @@ export default function PublicSiteLayout() {
   const design = getDesign(theme);
   const archived=isTournamentArchive(tournament);
   const logo=safeImageUrl(studio.logo_url)||tournament.logo_url;
-  const navItems:NavigationLink[] = getStudioNav(theme).filter(item=>item.visible && (item.key!=="sponsors"||siteSettings?.show_sponsors!==false)&&(item.key!=="gallery"||siteSettings?.show_gallery!==false)&&(item.key!=="news"||siteSettings?.show_news!==false)).map(item=>({label:item.label,to:publicPageUrl(tournament.slug,item.key)})).concat(customLinks?.tournamentId===tournament.id?customLinks.links:[]);
+  const navItems:NavigationLink[] = getStudioNav(theme).filter(item=>item.visible && (!pageFeatures[item.key]||entitled(pageFeatures[item.key])) && (item.key!=="sponsors"||siteSettings?.show_sponsors!==false)&&(item.key!=="gallery"||siteSettings?.show_gallery!==false)&&(item.key!=="news"||siteSettings?.show_news!==false)).map(item=>({label:item.label,to:publicPageUrl(tournament.slug,item.key)})).concat(customLinks?.tournamentId===tournament.id&&entitled("advanced_website_studio")?customLinks.links:[]);
   const footerLinks=getFooterLinks(theme);
   const footerGroup=(keys:string[])=>navItems.filter(i=>!i.external&&keys.some(key=>i.to===publicPageUrl(tournament.slug,key)));
   return (
@@ -172,14 +179,14 @@ export default function PublicSiteLayout() {
 
       <main className="sp-shell sp-content mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {archived&&<div className="sp-archive-notice" role="status"><ArchiveIcon/><div><strong>Archived tournament</strong><span>Scores and results are preserved as a read-only record. Live updates have ended.</span></div></div>}
-        <Outlet key={tournament.id} context={{ tournament, theme, siteSettings, seo }} />
+        {(()=>{const segment=location.pathname.split("/").filter(Boolean)[2];const feature=pageFeatures[segment];return feature&&!entitled(feature)?<div className="rounded-2xl border border-[var(--color-border)] p-6 text-center"><h2 className="font-heading font-bold">This feature is not available</h2><p className="mt-2 text-sm text-[var(--color-muted)]">The organizer can enable it through their rental.</p></div>:<Outlet key={tournament.id} context={{ tournament, theme, siteSettings, seo, entitled }} />;})()}
       </main>
 
       <footer className="sp-footer border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 sm:px-6">
         <div className="sp-shell mx-auto max-w-7xl">
           <div className="sp-footer-grid"><div className="sp-footer-brand"><span className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)]">{logo?<img src={logo} alt="" className="h-10 w-10 object-contain"/>:<Trophy size={24}/>}</span><p className="font-heading text-xl font-bold text-[var(--color-heading)]">{siteSettings?.site_title||tournament.name}</p><p className="text-sm text-[var(--color-muted)]">{studio.footer_description || siteSettings?.tagline || [tournament.sport,tournament.season].filter(Boolean).join(" · ")}</p></div>
           {studio.footer_competition!==false&&<div><h3>Competition</h3>{footerGroup(["live","fixtures","results","points-table","teams","players","statistics"]).map(i=><Link key={i.to} to={i.to}>{archived&&i.to===publicPageUrl(tournament.slug,"live")?"Score archive":i.label}</Link>)}</div>}{studio.footer_tournament!==false&&<div><h3>Tournament</h3>{footerGroup(["news","gallery","sponsors"]).map(i=><Link key={i.to} to={i.to}>{i.label}</Link>)}<Link to={`/tournament/${tournament.slug}/about`}>About</Link><Link to={`/tournament/${tournament.slug}/contact`}>Contact</Link></div>}{footerLinks.length>0&&<div><h3>Connect</h3>{footerLinks.map((i,index)=><a key={index} href={i.url} target="_blank" rel="noopener noreferrer">{i.label}</a>)}</div>}</div>
-          <div className="sp-footer-bottom"><span>{siteSettings?.footer_text || `© ${new Date().getFullYear()} ${tournament.name}. Powered by Scorio.`}</span><span><Link to={`/tournament/${tournament.slug}/privacy`}>Privacy</Link> · <Link to={`/tournament/${tournament.slug}/terms`}>Terms</Link></span></div>
+          <div className="sp-footer-bottom"><span>{(whiteLabel?siteSettings?.footer_text?.replace(/Powered by Scorio\.?/gi,""):siteSettings?.footer_text) || `© ${new Date().getFullYear()} ${tournament.name}.`}{!whiteLabel&&!(siteSettings?.footer_text||"").includes("Powered by Scorio")&&" Powered by Scorio."}</span><span><Link to={`/tournament/${tournament.slug}/privacy`}>Privacy</Link> · <Link to={`/tournament/${tournament.slug}/terms`}>Terms</Link></span></div>
         </div>
       </footer>
 

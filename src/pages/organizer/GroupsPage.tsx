@@ -20,6 +20,7 @@ export default function GroupsPage() {
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
+  const [editing,setEditing]=useState<Group|null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const load = async () => {
@@ -42,19 +43,19 @@ export default function GroupsPage() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      await supabase.from("groups").insert({ tournament_id: selectedId, name: groupName, sort_order: groups.length + 1 });
+      const {error}=editing?await supabase.from("groups").update({name:groupName.trim()}).eq("id",editing.id):await supabase.from("groups").insert({ tournament_id: selectedId, name: groupName.trim(), sort_order: groups.length + 1 });if(error)throw error;
       setDrawerOpen(false);
       setGroupName("");
       load();
-    } finally {
+    } catch(e){setError((e as Error).message);} finally {
       setIsSaving(false);
     }
   };
 
-  const removeGroup = async (g: Group) => { await supabase.from("groups").delete().eq("id", g.id); load(); };
+  const removeGroup = async (g: Group) => { const {error}=await supabase.from("groups").delete().eq("id",g.id);if(error)setError(error.message);else load(); };
 
   const assignTeam = async (teamId: string, groupId: string) => {
-    await supabase.from("teams").update({ group_id: groupId || null }).eq("id", teamId);
+    const {error}=await supabase.from("teams").update({ group_id: groupId || null }).eq("id", teamId);if(error){setError(error.message);return;}
     load();
   };
 
@@ -70,7 +71,7 @@ export default function GroupsPage() {
     <>
       <title>Groups · Scorio</title>
       <div className="px-6 pt-6"><TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} /></div>
-      <AdminDataTable title="Groups" description="Create unlimited groups and assign teams to each." columns={columns} rows={groups} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} onCreate={() => setDrawerOpen(true)} onDelete={removeGroup} page={1} totalPages={1} onPageChange={() => {}} emptyLabel="No groups yet" />
+      <AdminDataTable title="Groups" description="Create unlimited groups and assign teams to each." columns={columns} rows={groups} isLoading={isLoading} error={error} search="" onSearchChange={() => {}} onCreate={() => {setEditing(null);setGroupName("");setDrawerOpen(true);}} onEdit={g=>{setEditing(g);setGroupName(g.name);setDrawerOpen(true);}} onDelete={removeGroup} page={1} totalPages={1} onPageChange={() => {}} emptyLabel="No groups yet" />
 
       {groups.length > 0 && teams.length > 0 && (
         <div className="mx-6 mb-6 rounded-card border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
@@ -93,12 +94,12 @@ export default function GroupsPage() {
         </div>
       )}
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="New group">
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing?"Edit group":"New group"}>
         <form onSubmit={addGroup} className="space-y-4">
           <TextField label="Group name (e.g. Group A)" value={groupName} onChange={setGroupName} />
           <button type="submit" disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {isSaving && <ButtonSpinner />}
-            Add group
+            {editing?"Save changes":"Add group"}
           </button>
         </form>
       </Drawer>

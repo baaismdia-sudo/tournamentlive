@@ -15,6 +15,8 @@ const COLOR_KEYS = ["success", "warning", "danger", "info", "background", "surfa
 export default function AdvancedBrandingPage() {
   const { profile } = useAuth();
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  const [allowed,setAllowed]=useState<boolean|null>(null);
+  useEffect(()=>{let active=true;setAllowed(null);if(selectedId) supabase.rpc("tournament_rental_feature",{p_tournament:selectedId,p_feature:"advanced_website_studio"}).then(({data,error})=>{if(active)setAllowed(!error&&!!data);});return()=>{active=false;};},[selectedId]);
   const [tab, setTab] = useState<"colors" | "typography" | "header" | "footer" | "css">("colors");
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [isLoading, setIsLoading] = useState(true);
@@ -85,6 +87,8 @@ export default function AdvancedBrandingPage() {
   if (tournamentsLoading) return null;
   if (tournaments.length === 0) return <EmptyState icon={Paintbrush} title="Create a tournament first" />;
 
+  if(allowed===null)return <PageLoader/>;
+  if(!allowed)return <div className="space-y-4 p-6"><TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId}/><p className="rounded-xl border border-[var(--color-border)] p-5">Advanced branding is not included in this rental. Standard Website Studio remains available.</p></div>;
   return (
     <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-2">
       <title>Advanced Branding · Scorio</title>

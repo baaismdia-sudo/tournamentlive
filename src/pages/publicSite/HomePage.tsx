@@ -9,7 +9,7 @@ import { getSportConfig } from "../../features/live/data/sportEventConfigs";
 import { LEADERBOARDS_BY_SPORT } from "./StatisticsPage";
 
 export default function HomePage() {
-  const { tournament, siteSettings, theme } = useSiteContext();
+  const { tournament, siteSettings, theme, entitled } = useSiteContext();
   const [streams, setStreams] = useState<{id:string;title:string;stream_url:string;provider:string}[]>([]);
   const [stats, setStats] = useState<{ teams: number | null; matches: number | null }>({ teams: null, matches: null });
   const [liveMatches, setLiveMatches] = useState<any[]>([]);
@@ -102,5 +102,5 @@ export default function HomePage() {
     return()=>{active=false;stop();};
   },[tournament.id]);
 
-  return <PremiumHome tournament={tournament} theme={theme} settings={siteSettings} data={{streams,stats,liveMatches,upcomingMatches,results,teams,players,news,sponsors,galleryImages,standings,leaders,rounds}} />;
+  return <PremiumHome tournament={tournament} theme={theme} settings={siteSettings} entitled={entitled} data={{streams,stats,liveMatches,upcomingMatches,results,teams,players,news,sponsors,galleryImages,standings,leaders,rounds}} />;
 }
