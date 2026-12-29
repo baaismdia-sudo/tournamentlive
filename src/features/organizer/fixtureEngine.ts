@@ -69,3 +69,9 @@ export function nextRounds(c:Config,teams:Team[],games:Game[],rounds:Round[],ove
  if(c.thirdPlace&&next.name==="Final"&&previous.length===2&&!(last.byes?.length))return [{name:"Third-place match",stage:"third_place",pairs:[{home:loser(previous[0]),away:loser(previous[1])}]},next];
  return [next];
 }
+
+/** Only a fully decided round can supply automatic winners. */
+export function qualifiedWinners<T extends {status:string;winner_team_id:string|null}>(matches:T[]):string[]{
+ if(!matches.length||matches.some(m=>m.status!=="completed"||!m.winner_team_id))throw new Error("Finish every match in this round with a winner before qualifying teams.");
+ return [...new Set(matches.map(m=>m.winner_team_id!))];
+}

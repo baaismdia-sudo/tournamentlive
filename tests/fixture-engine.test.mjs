@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {defaults,robin,initial,nextRounds} from '../src/features/organizer/fixtureEngine.ts';
+import {defaults,robin,initial,nextRounds,qualifiedWinners} from '../src/features/organizer/fixtureEngine.ts';
 const ids=['A','B','C','D','E','F','G','H'];
 const teams=ids.map((id,i)=>({id,name:id,group_id:i<4?'A':'B'}));
 const cfg=(format,seeds=ids,extra={})=>({...defaults,format,seeds,...extra});
@@ -13,3 +13,9 @@ c=cfg('ipl_playoffs');rounds=initial(c,teams);let games=finish(rounds);let next=
 for(const n of [2,3,5,6,8]){c=cfg('double_elimination',ids.slice(0,n));rounds=initial(c,teams);games=finish(rounds);next=nextRounds(c,teams,games,rounds);let k=0;while(next.length){rounds.push(...next);games.push(...finish(next,next[0].name.startsWith('Grand final ')&&!next[0].name.includes('reset')));next=nextRounds(c,teams,games,rounds);assert.ok(++k<25);}assert.ok(games.length>=2*n-2&&games.length<=2*n-1);}
 assert.throws(()=>nextRounds(cfg('knockout'),teams,[],initial(cfg('knockout'),teams)),/changed or removed/);
 console.log('PASS: single/double robin, groups, Top 4/6/8, third place, IPL playoffs, double elimination and reset, incomplete stage rejection');
+
+assert.deepEqual(qualifiedWinners([{status:'completed',winner_team_id:'A'},{status:'completed',winner_team_id:'C'}]),['A','C']);
+assert.throws(()=>qualifiedWinners([{status:'completed',winner_team_id:'A'},{status:'scheduled',winner_team_id:null}]),/Finish every match/);
+assert.throws(()=>qualifiedWinners([{status:'completed',winner_team_id:null}]),/Finish every match/);
+assert.throws(()=>qualifiedWinners([]),/Finish every match/);
+console.log('PASS: complete round winners, partial round and tied match rejection');

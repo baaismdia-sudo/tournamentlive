@@ -24,6 +24,14 @@ const emptyForm = { round_name: "", scheduled_at: "", venue: "" };
 
 export default function FixturesPage() {
   const { tournaments, selectedId, setSelectedId, isLoading: tournamentsLoading } = useOrganizerTournaments();
+  if (tournamentsLoading) return null;
+  if (tournaments.length === 0 || !selectedId) return <EmptyState icon={CalendarDays} title="Create a tournament first" />;
+  return <FixtureWorkspace key={selectedId} selectedId={selectedId} tournaments={tournaments} setSelectedId={setSelectedId}/>;
+}
+
+function FixtureWorkspace({selectedId,tournaments,setSelectedId}:{selectedId:string;tournaments:ReturnType<typeof useOrganizerTournaments>["tournaments"];setSelectedId:(id:string)=>void}) {
+  const [tab,setTab]=useState<"list"|"format"|"qualification">("list");
+  const [search,setSearch]=useState("");
   const [posterBusy,setPosterBusy]=useState(false);
   const [teams, setTeams] = useState<TeamOption[]>([]);
   const [rows, setRows] = useState<Fixture[]>([]);
@@ -35,13 +43,15 @@ export default function FixturesPage() {
   const [editing,setEditing]=useState<Fixture|null>(null);
 
   useEffect(() => {
-    if (!selectedId) return;
-    supabase.from("teams").select("id, name").eq("tournament_id", selectedId).is("deleted_at", null).then(({ data }) => setTeams(data ?? []));
+    let active=true;
+    supabase.from("teams").select("id, name").eq("tournament_id", selectedId).is("deleted_at", null).then(({ data,error }) => {if(active){if(error)setError(error.message);else setTeams(data ?? []);}});
+    return ()=>{active=false;};
   }, [selectedId]);
 
   const load = async () => {
     if (!selectedId) return;
     setIsLoading(true);
+    setError(null);
     const { data, error: fetchError } = await supabase.from("fixtures").select("*").eq("tournament_id", selectedId).order("scheduled_at");
     if (fetchError) setError(fetchError.message);
     else setRows((data ?? []) as Fixture[]);
@@ -55,6 +65,8 @@ export default function FixturesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(isSaving)return;
+    if(!form.round_name.trim()){setError("Enter a round name.");return;}
     setIsSaving(true);
     try {
       const {error}=editing?await supabase.rpc("edit_fixture_round",{p_fixture:editing.id,p_name:form.round_name,p_date:form.scheduled_at?new Date(form.scheduled_at).toISOString():null,p_venue:form.venue||null}):await supabase.from("fixtures").insert({
@@ -83,38 +95,46 @@ export default function FixturesPage() {
     { header: "Venue", render: (f) => f.venue ?? "—" },
   ];
 
-  if (tournamentsLoading) return null;
-  if (tournaments.length === 0) return <EmptyState icon={CalendarDays} title="Create a tournament first" />;
 
   return (
     <>
       <title>Fixtures · Scorio</title>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
-        <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} />
+      <div className="space-y-4 px-4 pt-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-xl font-bold text-[var(--color-heading)]">Fixture management</h1>
+          <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} />
+        </div>
+        <nav aria-label="Fixture workspace" className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-1">
+          {([["list","Fixtures"],["format","Format & rules"],["qualification","Next / custom round"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-lg px-1.5 py-2.5 text-xs font-semibold sm:text-sm ${tab===id?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"text-[var(--color-muted)]"}`}>{label}</button>)}
+        </nav>
+        {tab==="list"&&!isLoading&&!rows.length&&<button className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-on-primary)]" onClick={()=>setTab("format")}>Set up tournament format</button>}
       </div>
-      <FixtureFormatBuilder key={selectedId} tournamentId={selectedId} onCreated={load}/>
-      <QualificationBuilder key={selectedId} tournamentId={selectedId} teams={teams} onCreated={load}/>
+      {tab==="format"&&<FixtureFormatBuilder tournamentId={selectedId} onCreated={load} onCustomRound={()=>setTab("qualification")}/>}
+      {tab==="qualification"&&<QualificationBuilder tournamentId={selectedId} teams={teams} onCreated={()=>{void load();}}/>}
+      {tab==="list"&&<>
       <div className="mx-6 mt-4"><button disabled={posterBusy} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold" onClick={async()=>{setPosterBusy(true);setError(null);try{const {data,error}=await supabase.from("matches").select("id,status,round,scheduled_at,venue,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url)").eq("tournament_id",selectedId).order("scheduled_at");if(error)throw error;const matches=(data??[]) as unknown as import("../../shared/utils/fixturePoster").PosterMatch[];if(!matches.length)throw new Error("No matches to export");for(let i=0;i<matches.length;i+=12)await downloadFixturePoster(tournaments.find(t=>t.id===selectedId)?.name??"Tournament",matches.slice(i,i+12),"fixtures-"+(i/12+1));}catch(e){setError((e as Error).message);}finally{setPosterBusy(false);}}}>{posterBusy?"Preparing…":"Download fixture posters (PNG)"}</button></div>
       <AdminDataTable
         title="Fixtures"
         description="Rounds for the selected tournament. Matches within each round are managed from Matches."
         columns={columns}
-        rows={rows}
+        rows={rows.filter(f=>[f.round_name,f.venue,f.scheduled_at].some(v=>v?.toLowerCase().includes(search.trim().toLowerCase())))}
         isLoading={isLoading}
         error={error}
-        search=""
-        onSearchChange={() => {}}
-        onCreate={() => {setEditing(null);setForm(emptyForm);setDrawerOpen(true);}}
-        onEdit={f=>{setEditing(f);setForm({round_name:f.round_name,scheduled_at:f.scheduled_at?new Date(new Date(f.scheduled_at).getTime()-new Date(f.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):"",venue:f.venue??""});setDrawerOpen(true);}}
+        search={search}
+        onSearchChange={setSearch}
+        onCreate={() => {setError(null);setEditing(null);setForm(emptyForm);setDrawerOpen(true);}}
+        onEdit={f=>{setError(null);setEditing(f);setForm({round_name:f.round_name,scheduled_at:f.scheduled_at?new Date(new Date(f.scheduled_at).getTime()-new Date(f.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):"",venue:f.venue??""});setDrawerOpen(true);}}
         onDelete={remove}
         page={1}
         totalPages={1}
         onPageChange={() => {}}
         emptyLabel="No fixtures yet — add teams, then generate or create rounds"
       />
+      </>}
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing?"Edit round":"New round"}>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}
           <TextField label="Round name" value={form.round_name} onChange={(v) => setForm((f) => ({ ...f, round_name: v }))} />
           <TextField label="Scheduled at" type="datetime-local" value={form.scheduled_at} onChange={(v) => setForm((f) => ({ ...f, scheduled_at: v }))} />
           <TextField label="Venue" value={form.venue} onChange={(v) => setForm((f) => ({ ...f, venue: v }))} />
