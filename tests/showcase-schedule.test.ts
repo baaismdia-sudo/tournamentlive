@@ -10,4 +10,5 @@ assert(!projectedSchedule({format:"league_playoffs",qualifiers:6},[],names,[],["
 assert.equal(projectedSchedule({format:"league"},[],names,[],[]).length,0);
 assert.equal(projectedSchedule({format:"ipl_playoffs"},[],names,[],[]).length,4);
 assert.equal(projectedSchedule({format:"groups_knockout",qualifiers:2},[],names,["Group A","Group B"],[]).length,3);
+assert.equal(projectedSchedule({format:"knockout",seeds:[]},[],names,[],[]).filter(x=>x.round==="Final").length,1);
 console.log("PASS: full schedule, Top 6 byes, third place, groups, IPL, actual round deduplication, league");
