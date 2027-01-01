@@ -1,3 +1,4 @@
+import {useShowcase,ChampionshipHero,PublishedShowcase} from "../../features/showcase/ShowcasePublic";
 import {tournamentRealtime} from "../../lib/observability/tournamentRealtime";
 import {foregroundPolling} from "../../lib/observability/foregroundPolling";
 import {loadCricketStats} from "../../features/live/cricket/tournamentStats";
@@ -9,7 +10,8 @@ import { getSportConfig } from "../../features/live/data/sportEventConfigs";
 import { LEADERBOARDS_BY_SPORT } from "./StatisticsPage";
 
 export default function HomePage() {
-  const { tournament, siteSettings, theme, entitled } = useSiteContext();
+  const { tournament, siteSettings, theme, entitled=()=>true } = useSiteContext();
+  const showcase=useShowcase(tournament.id);const championship=showcase.find(r=>r.kind==="hero"&&r.published);
   const [streams, setStreams] = useState<{id:string;title:string;stream_url:string;provider:string}[]>([]);
   const [stats, setStats] = useState<{ teams: number | null; matches: number | null }>({ teams: null, matches: null });
   const [liveMatches, setLiveMatches] = useState<any[]>([]);
@@ -102,5 +104,5 @@ export default function HomePage() {
     return()=>{active=false;stop();};
   },[tournament.id]);
 
-  return <PremiumHome tournament={tournament} theme={theme} settings={siteSettings} entitled={entitled} data={{streams,stats,liveMatches,upcomingMatches,results,teams,players,news,sponsors,galleryImages,standings,leaders,rounds}} />;
+  return <><PremiumHome heroOverride={championship&&entitled("hero_image")?<ChampionshipHero row={championship} slug={tournament.slug}/>:undefined} tournament={tournament} theme={theme} settings={siteSettings} entitled={entitled} data={{streams,stats,liveMatches,upcomingMatches,results,teams,players,news,sponsors,galleryImages,standings,leaders,rounds}} />{entitled("standard_downloads")&&<PublishedShowcase rows={showcase}/>}</>;
 }

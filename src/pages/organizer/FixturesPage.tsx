@@ -1,3 +1,4 @@
+import {FullSchedule} from "../../features/showcase/ShowcasePublic";
 import {QualificationBuilder} from "../../features/organizer/components/QualificationBuilder";
 import {downloadFixturePoster} from "../../shared/utils/fixturePoster";
 import { useEffect, useState } from "react";
@@ -30,7 +31,7 @@ export default function FixturesPage() {
 }
 
 function FixtureWorkspace({selectedId,tournaments,setSelectedId}:{selectedId:string;tournaments:ReturnType<typeof useOrganizerTournaments>["tournaments"];setSelectedId:(id:string)=>void}) {
-  const [tab,setTab]=useState<"list"|"format"|"qualification">("list");
+  const [tab,setTab]=useState<"list"|"format"|"qualification"|"schedule">("list");
   const [search,setSearch]=useState("");
   const [posterBusy,setPosterBusy]=useState(false);
   const [teams, setTeams] = useState<TeamOption[]>([]);
@@ -104,11 +105,12 @@ function FixtureWorkspace({selectedId,tournaments,setSelectedId}:{selectedId:str
           <h1 className="font-heading text-xl font-bold text-[var(--color-heading)]">Fixture management</h1>
           <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} />
         </div>
-        <nav aria-label="Fixture workspace" className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-1">
-          {([["list","Fixtures"],["format","Format & rules"],["qualification","Next / custom round"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-lg px-1.5 py-2.5 text-xs font-semibold sm:text-sm ${tab===id?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"text-[var(--color-muted)]"}`}>{label}</button>)}
+        <nav aria-label="Fixture workspace" className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-1">
+          {([["list","Fixtures"],["format","Format & rules"],["qualification","Next / custom round"],["schedule","Full schedule"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-lg px-1.5 py-2.5 text-xs font-semibold sm:text-sm ${tab===id?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"text-[var(--color-muted)]"}`}>{label}</button>)}
         </nav>
         {tab==="list"&&!isLoading&&!rows.length&&<button className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-on-primary)]" onClick={()=>setTab("format")}>Set up tournament format</button>}
       </div>
+      {tab==="schedule"&&<FullSchedule id={selectedId} name={tournaments.find(t=>t.id===selectedId)?.name??"Tournament"} slug={tournaments.find(t=>t.id===selectedId)?.slug??"tournament"} staff/>}
       {tab==="format"&&<FixtureFormatBuilder tournamentId={selectedId} onCreated={load} onCustomRound={()=>setTab("qualification")}/>}
       {tab==="qualification"&&<QualificationBuilder tournamentId={selectedId} teams={teams} onCreated={()=>{void load();}}/>}
       {tab==="list"&&<>

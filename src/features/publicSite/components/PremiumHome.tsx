@@ -19,7 +19,7 @@ export type HomeData = {
   stats: {teams:number|null;matches:number|null};
 };
 type Settings = Pick<SiteSettingsRow,"site_title"|"tagline"|"show_sponsors"|"show_gallery"|"show_news"|"show_live_stream"|"homepage_sections">;
-export function PremiumHome({tournament,theme,settings,data,preview=false,entitled=()=>true}: {tournament: SiteTournament;theme: SiteTheme|null;settings: Settings|null;data:HomeData;preview?:boolean;entitled?:(key:string)=>boolean}) {
+export function PremiumHome({tournament,theme,settings,data,preview=false,entitled=()=>true,heroOverride}: {tournament: SiteTournament;theme: SiteTheme|null;settings: Settings|null;data:HomeData;preview?:boolean;heroOverride?:React.ReactNode;entitled?:(key:string)=>boolean}) {
   const slug = tournament.slug, base = `/tournament/${slug}`, name = settings?.site_title || tournament.name;
   const design = getDesign(theme);
   const archived=!preview&&isTournamentArchive(tournament);
@@ -37,7 +37,7 @@ export function PremiumHome({tournament,theme,settings,data,preview=false,entitl
   const matches = (rows:any[],label:string,path:string,showEmpty=false) => rows.length ? <section>{heading(label,path,path==="live"?<Radio size={21}/>:<CalendarDays size={21}/>)}<div className="sp-two">{rows.map(m=><MatchCard key={m.id} match={m}/>)}</div></section> : showEmpty ? <section>{heading(label,path,<CalendarDays size={21}/>)}{empty("Fixtures will appear when announced.",path,<CalendarDays size={18}/>)}</section> : null;
 
     switch(key) {
-      case "hero": return <section className="sp-hero" data-hero={design.hero_style}>
+      case "hero": return heroOverride??<section className="sp-hero" data-hero={design.hero_style}>
         {cover&&<img className="sp-cover" style={{objectPosition:design.hero_position}} src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}}/>}
         <div className="sp-hero-shade" style={cover&&theme?.design_options?.hero_shade!==undefined?{background:`linear-gradient(90deg,rgba(7,18,30,${design.hero_shade/100}),rgba(7,18,30,${design.hero_shade/200}) 65%,rgba(7,18,30,${design.hero_shade/300}))`}:undefined}/>
         <div className="sp-hero-copy">

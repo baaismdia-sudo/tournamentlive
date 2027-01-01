@@ -2,7 +2,7 @@ import {supabase} from "../supabaseClient";
 import {foregroundPolling} from "./foregroundPolling";
 
 /** One scoped subscription and at most one in-flight refresh per page. */
-export function tournamentRealtime(tournamentId:string, name:string, tables:readonly ("matches"|"standings")[], task:()=>unknown|PromiseLike<unknown>, intervalMs=30000){
+export function tournamentRealtime(tournamentId:string, name:string, tables:readonly ("matches"|"standings"|"tournament_showcase")[], task:()=>unknown|PromiseLike<unknown>, intervalMs=30000){
  let active=true, running=false, pending=false;
  let timer:ReturnType<typeof setTimeout>|undefined;
  const run=async()=>{

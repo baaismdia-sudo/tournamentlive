@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {projectedSchedule} from "../src/features/showcase/schedule";
+const names={A:"A",B:"B",C:"C",D:"D",E:"E",F:"F"};
+const s=projectedSchedule({format:"league_playoffs",qualifiers:6,thirdPlace:true},[],names,[],[]);
+assert.equal(s.filter(x=>x.round==="Quarter-final").length,2);
+assert.equal(s.filter(x=>x.round==="Semi-final").length,2);
+assert.equal(s.filter(x=>x.round==="Final").length,1);
+assert.equal(s.filter(x=>x.round==="Third-place match").length,1);
+assert(!projectedSchedule({format:"league_playoffs",qualifiers:6},[],names,[],["Quarter-final"]).some(x=>x.round==="Quarter-final"));
+assert.equal(projectedSchedule({format:"league"},[],names,[],[]).length,0);
+assert.equal(projectedSchedule({format:"ipl_playoffs"},[],names,[],[]).length,4);
+assert.equal(projectedSchedule({format:"groups_knockout",qualifiers:2},[],names,["Group A","Group B"],[]).length,3);
+console.log("PASS: full schedule, Top 6 byes, third place, groups, IPL, actual round deduplication, league");

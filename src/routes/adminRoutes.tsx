@@ -1,3 +1,4 @@
+import PosterStudioPage,{PosterTemplatesPage} from "../features/showcase/PosterStudioPage";
 import ChatPage from "../features/chat/ChatPage";
 import MarketingWebsitePage from "../pages/admin/MarketingWebsitePage";
 import type { RouteObject } from "react-router-dom";
@@ -68,6 +69,8 @@ export const adminRoutes: RouteObject[] = [
       </RequireAuth>
     ),
     children: [
+      {path:"tournament-showcase",element:<PosterStudioPage/>},
+      {path:"poster-templates",element:<PosterTemplatesPage/>},
       { index: true, element: <DashboardHomePage /> },
       { path: "rental-plans", element: <RentalPlansPage /> },
       { path: "rental-enquiries", element: <RentalEnquiriesPage /> },

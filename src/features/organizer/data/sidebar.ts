@@ -49,6 +49,7 @@ export const ORGANIZER_SIDEBAR_GROUPS: SidebarGroup[] = [
       { label: "Custom Pages", to: "/dashboard/pages", icon: FileText },
       { label: "Navigation", to: "/dashboard/navigation", icon: Navigation },
       { label: "Media Library", to: "/dashboard/media", icon: FolderOpen },
+      { label: "Poster & Awards Studio", to: "/dashboard/poster-studio", icon: Paintbrush },
       { label: "Downloads", to: "/dashboard/downloads", icon: Download },
       { label: "Custom Domain", to: "/dashboard/domain", icon: Link2 },
       { label: "Gallery", to: "/dashboard/gallery", icon: Image },

@@ -1,0 +1,13 @@
+export const categories=["Champions","Runners-up","Matchday","Final result","Player award","Team introduction","Fixtures","Standings","Lineup","Sponsor","Tournament announcement","Custom"] as const;
+export const styles=["Royal Gold","Silver Elite","Neon Arena","Crimson","Minimal","Electric Blue","Editorial","Stadium"];
+export type Template={id:string;name:string;category:string;style:number;accent:string;background:string;image_url:string|null;premium:boolean;active:boolean};
+export type Poster={title:string;subtitle:string;detail:string;photo:string;logo:string;sponsor:string;backgroundImage:string;accent:string;background:string;style:number;size:string;photoX:number;photoY:number;photoScale:number;titleY:number;titleSize:number;font:string;watermark:boolean;templateId:string};
+export type Showcase={id:string;tournament_id:string;kind:"poster"|"award"|"hero"|"plan";title:string;published:boolean;data:any;updated_at:string};
+export const sizes:Record<string,[number,number]>={square:[1080,1080],portrait:[1080,1350],story:[1080,1920],hero:[1920,1080]};
+export const emptyPoster:Poster={title:"CHAMPIONS",subtitle:"",detail:"",photo:"",logo:"",sponsor:"",backgroundImage:"",accent:"#eac56f",background:"#111319",style:0,size:"portrait",photoX:50,photoY:45,photoScale:100,titleY:77,titleSize:100,font:"Arial",watermark:true,templateId:""};
+export const presets=["#eac56f","#c9d6e6","#b6f544","#ff727a","#172c25","#75baff","#ffb681","#e4d9ff"];
+export const backgrounds=["#15110c","#192638","#0d2117","#390f19","#f3f2e9","#11254b","#28201d","#211832"];
+export const awardTypes:Record<string,string[]>={football:["Player of the tournament","Golden boot","Best goalkeeper","Best defender","Fair play"],cricket:["Player of the tournament","Best batter","Best bowler","Best fielder"],volleyball:["MVP","Best setter","Best spiker","Best blocker"],kabaddi:["Best raider","Best defender","MVP"],badminton:["Best player","Fair play"],esports:["MVP","Top scorer"],basketball:["MVP","Top scorer","Best defender"]};
+export const field="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm";
+export const button="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold disabled:opacity-50";
+export const primary=button+" bg-[var(--color-primary)] text-[var(--color-on-primary)]";

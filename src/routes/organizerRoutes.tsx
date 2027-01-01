@@ -1,3 +1,4 @@
+import PosterStudioPage from "../features/showcase/PosterStudioPage";
 import ChatPage from "../features/chat/ChatPage";
 import type { RouteObject } from "react-router-dom";
 import { RequireAuth } from "./guards";
@@ -62,6 +63,7 @@ export const organizerRoutes: RouteObject[] = [
       { path: "pages", element: <CustomPagesPage /> },
       { path: "navigation", element: <NavigationBuilderPage /> },
       { path: "media", element: <MediaLibraryPage /> },
+      { path: "poster-studio", element: <PosterStudioPage /> },
       { path: "downloads", element: <DownloadsPage /> },
       { path: "domain", element: <CustomDomainPage /> },
       { path: "subscription", element: <SubscriptionPage /> },

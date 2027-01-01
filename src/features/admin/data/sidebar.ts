@@ -32,6 +32,8 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { label: "Homepage Builder", to: "/admin/homepage-builder", icon: Home },
       { label: "Navigation Builder", to: "/admin/navigation-builder", icon: Navigation },
       { label: "Footer Builder", to: "/admin/footer-builder", icon: PanelBottom },
+      { label: "Poster Templates", to: "/admin/poster-templates", icon: Paintbrush },
+      { label: "Tournament Showcase", to: "/admin/tournament-showcase", icon: Trophy },
       { label: "Theme Manager", to: "/admin/themes", icon: Palette },
     ],
   },

@@ -1,3 +1,4 @@
+import {FullSchedule} from "../../features/showcase/ShowcasePublic";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ShieldHalf } from "lucide-react";
@@ -9,19 +10,19 @@ import { ErrorState } from "../../components/ui/ErrorState";
 
 export default function TeamDetailPage() {
   const { teamId } = useParams<{ teamId: string }>();
-  const { tournament } = useSiteContext();
+  const { tournament, entitled=()=>true } = useSiteContext();
   const [team, setTeam] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (!teamId) return;
-    supabase.from("teams").select("*").eq("id", teamId).single().then(({ data }) => setTeam(data));
+    supabase.from("teams").select("*").eq("id", teamId).eq("tournament_id",tournament.id).is("deleted_at",null).single().then(({ data }) => setTeam(data));
     supabase.from("players").select("id, full_name, photo_url, jersey_number, position, nationality").eq("team_id", teamId).is("deleted_at", null).order("jersey_number").then(({ data }) => {
       setPlayers(data ?? []);
       setIsLoading(false);
     });
-  }, [teamId]);
+  }, [teamId,tournament.id]);
 
   if (isLoading) return <PageLoader label="Loading team..." />;
   if (!team) return <ErrorState message="Team not found" />;
@@ -39,6 +40,7 @@ export default function TeamDetailPage() {
           </p>
         </div>
       </div>
+      {entitled("fixtures")&&<FullSchedule id={tournament.id} name={tournament.name+" · "+team.name} slug={tournament.slug} teamId={team.id} downloads={entitled("standard_downloads")} advanced={entitled("advanced_downloads")}/>}
       {team.description && <p className="text-sm text-[var(--color-text)]">{team.description}</p>}
       <div>
         <h2 className="mb-3 font-heading text-lg font-semibold text-[var(--color-heading)]">Roster</h2>
