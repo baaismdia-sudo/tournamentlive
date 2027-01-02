@@ -96,7 +96,7 @@ export default function MatchesPage() {
     setEditing(m);
     setForm({
       home_team_id: m.home_team_id ?? "", away_team_id: m.away_team_id ?? "", venue_id: m.venue_id ?? "",
-      venue: m.venue ?? "", scheduled_at: m.scheduled_at?.slice(0, 16) ?? "", status: m.status,
+      venue: m.venue ?? "", scheduled_at: m.scheduled_at?new Date(new Date(m.scheduled_at).getTime()-new Date(m.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):"", status: m.status,
       round: m.round ?? "", weather: m.weather ?? "", attendance: m.attendance?.toString() ?? "", ticket_link: m.ticket_link ?? "",
     });
     const { data } = await supabase.from("match_official_assignments").select("official_id, role_in_match").eq("match_id", m.id);
@@ -105,6 +105,20 @@ export default function MatchesPage() {
     setAssignments(map);
     setDrawerOpen(true);
   };
+
+  // A fixture card can open the exact match editor, even if it is on another page.
+  const requestedMatch=params.get("match");
+  useEffect(()=>{
+    if(!requestedMatch||!selectedId||tournamentsLoading)return;
+    let active=true;
+    supabase.from("matches").select("*").eq("id",requestedMatch).eq("tournament_id",selectedId).maybeSingle().then(({data,error})=>{
+      if(!active)return;
+      if(error||!data){setError(error?.message??"Match not found in this tournament.");return;}
+      void openEdit(data as Match);
+      setParams(p=>{const next=new URLSearchParams(p);next.delete("match");return next;},{replace:true});
+    });
+    return()=>{active=false};
+  },[requestedMatch,selectedId,tournamentsLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

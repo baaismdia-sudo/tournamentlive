@@ -31,7 +31,7 @@ export default function FixturesPage() {
 }
 
 function FixtureWorkspace({selectedId,tournaments,setSelectedId}:{selectedId:string;tournaments:ReturnType<typeof useOrganizerTournaments>["tournaments"];setSelectedId:(id:string)=>void}) {
-  const [tab,setTab]=useState<"list"|"format"|"qualification"|"schedule">("list");
+  const [tab,setTab]=useState<"list"|"format"|"qualification"|"schedule">("schedule");
   const [search,setSearch]=useState("");
   const [posterBusy,setPosterBusy]=useState(false);
   const [teams, setTeams] = useState<TeamOption[]>([]);
@@ -106,12 +106,12 @@ function FixtureWorkspace({selectedId,tournaments,setSelectedId}:{selectedId:str
           <TournamentSelector tournaments={tournaments} selectedId={selectedId} onChange={setSelectedId} />
         </div>
         <nav aria-label="Fixture workspace" className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-1">
-          {([["list","Fixtures"],["format","Format & rules"],["qualification","Next / custom round"],["schedule","Full schedule"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-lg px-1.5 py-2.5 text-xs font-semibold sm:text-sm ${tab===id?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"text-[var(--color-muted)]"}`}>{label}</button>)}
+          {([["schedule","Schedule & bracket"],["format","Set up format"],["qualification","Next round"],["list","Manage rounds"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-lg px-1.5 py-2.5 text-xs font-semibold sm:text-sm ${tab===id?"bg-[var(--color-primary)] text-[var(--color-on-primary)]":"text-[var(--color-muted)]"}`}>{label}</button>)}
         </nav>
         {tab==="list"&&!isLoading&&!rows.length&&<button className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-on-primary)]" onClick={()=>setTab("format")}>Set up tournament format</button>}
       </div>
-      {tab==="schedule"&&<FullSchedule id={selectedId} name={tournaments.find(t=>t.id===selectedId)?.name??"Tournament"} slug={tournaments.find(t=>t.id===selectedId)?.slug??"tournament"} staff/>}
-      {tab==="format"&&<FixtureFormatBuilder tournamentId={selectedId} onCreated={load} onCustomRound={()=>setTab("qualification")}/>}
+      {tab==="schedule"&&<div className="mx-4 mt-4 space-y-3 sm:mx-6"><div className="flex flex-wrap gap-2"><button className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-on-primary)]" onClick={()=>setTab("format")}>Set up / generate fixtures</button><button className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold" onClick={()=>setTab("qualification")}>Create next round</button></div><FullSchedule id={selectedId} name={tournaments.find(t=>t.id===selectedId)?.name??"Tournament"} slug={tournaments.find(t=>t.id===selectedId)?.slug??"tournament"} staff/></div>}
+      {tab==="format"&&<FixtureFormatBuilder tournamentId={selectedId} onCreated={()=>{void load();}} onCustomRound={()=>setTab("qualification")}/>}
       {tab==="qualification"&&<QualificationBuilder tournamentId={selectedId} teams={teams} onCreated={()=>{void load();}}/>}
       {tab==="list"&&<>
       <div className="mx-6 mt-4"><button disabled={posterBusy} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold" onClick={async()=>{setPosterBusy(true);setError(null);try{const {data,error}=await supabase.from("matches").select("id,status,round,scheduled_at,venue,home:teams!matches_home_team_id_fkey(name,logo_url),away:teams!matches_away_team_id_fkey(name,logo_url)").eq("tournament_id",selectedId).order("scheduled_at");if(error)throw error;const matches=(data??[]) as unknown as import("../../shared/utils/fixturePoster").PosterMatch[];if(!matches.length)throw new Error("No matches to export");for(let i=0;i<matches.length;i+=12)await downloadFixturePoster(tournaments.find(t=>t.id===selectedId)?.name??"Tournament",matches.slice(i,i+12),"fixtures-"+(i/12+1));}catch(e){setError((e as Error).message);}finally{setPosterBusy(false);}}}>{posterBusy?"Preparing…":"Download fixture posters (PNG)"}</button></div>

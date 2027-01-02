@@ -13,3 +13,17 @@ export function projectedSchedule(config:Partial<Config>,rounds:Round[],teamName
  if(rounds.some(r=>r.name==="Final")&&exists("Final"))return out.filter(r=>r.round!=="Final");
  return out;
 }
+
+/** Competition order takes precedence over time or alphabetical order. */
+export function roundLabel(m:{round?:string|null;fixtures?:{round_name:string}|{round_name:string}[]|null}){return m.round?.trim()||(Array.isArray(m.fixtures)?m.fixtures[0]:m.fixtures)?.round_name?.trim()||"Unassigned";}
+const natural=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
+export function isCupRound(r:string){return /knockout|play.?off|round of|quarter|semi|final|eliminat|qualifier|winners? (?:round|bracket)|losers? (?:round|bracket)|third.place/i.test(r);}
+export function roundOrder(a:string,b:string){const rank=(v:string)=>{const s=v.toLowerCase();if(/matchday|group|league|round robin/.test(s)&&!isCupRound(s))return 0;if(/round of (\d+)/.test(s))return 100-Number(s.match(/round of (\d+)/)![1]);if(/quarter|play.?off/.test(s))return 100;if(/qualifier 1|eliminator/.test(s))return 101;if(/semi|qualifier 2/.test(s))return 102;if(/third.place/.test(s))return 103;if(/final reset/.test(s))return 105;if(/final/.test(s))return 104;if(/winners?|losers?/.test(s))return 101;return 50;};return rank(a)-rank(b)||natural.compare(a,b);}
+
+/** Only explicit winner/loser references can become bracket connectors. */
+export function bracketSource(label:string):{round:string;number:number}|null{
+ const m=label.match(/^(?:winner|loser) of (.+?)(?: (\d+))?$/i);if(!m)return null;
+ // Qualifier 1/2 are named stages, not match indexes.
+ if(/^qualifier [12]$/i.test(label.replace(/^(?:winner|loser) of /i,"")))return {round:label.replace(/^(?:winner|loser) of /i,"").toLowerCase(),number:1};
+ return {round:m[1].toLowerCase(),number:m[2]?Number(m[2]):1};
+}

@@ -12,3 +12,11 @@ assert.equal(projectedSchedule({format:"ipl_playoffs"},[],names,[],[]).length,4)
 assert.equal(projectedSchedule({format:"groups_knockout",qualifiers:2},[],names,["Group A","Group B"],[]).length,3);
 assert.equal(projectedSchedule({format:"knockout",seeds:[]},[],names,[],[]).filter(x=>x.round==="Final").length,1);
 console.log("PASS: full schedule, Top 6 byes, third place, groups, IPL, actual round deduplication, league");
+import {roundLabel,roundOrder,isCupRound,bracketSource} from "../src/features/showcase/schedule";
+assert.deepEqual(["Final","Matchday 10","Semi-final","Matchday 2","Quarter-final","Round of 16"].sort(roundOrder),["Matchday 2","Matchday 10","Round of 16","Quarter-final","Semi-final","Final"]);
+assert.equal(roundLabel({fixtures:[{round_name:"Group A"}]}),"Group A");
+assert(isCupRound("Quarter-final"));assert(!isCupRound("Group A"));
+assert.deepEqual(bracketSource("Winner of quarter-final 2"),{round:"quarter-final",number:2});
+assert.deepEqual(bracketSource("Loser of qualifier 1"),{round:"qualifier 1",number:1});
+assert.equal(bracketSource("Rank 1"),null);
+console.log("PASS: natural fixture order and explicit bracket dependencies");
