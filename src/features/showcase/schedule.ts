@@ -15,10 +15,11 @@ export function projectedSchedule(config:Partial<Config>,rounds:Round[],teamName
 }
 
 /** Competition order takes precedence over time or alphabetical order. */
-export function roundLabel(m:{round?:string|null;fixtures?:{round_name:string}|{round_name:string}[]|null}){return m.round?.trim()||(Array.isArray(m.fixtures)?m.fixtures[0]:m.fixtures)?.round_name?.trim()||"Unassigned";}
+function canonicalRound(v:string){const match=v.trim().match(/^match\s*day\s*(\d+)$/i);return match?"Matchday "+Number(match[1]):v.trim();}
+export function roundLabel(m:{round?:string|null;fixtures?:{round_name:string}|{round_name:string}[]|null}){return canonicalRound(m.round?.trim()||(Array.isArray(m.fixtures)?m.fixtures[0]:m.fixtures)?.round_name?.trim()||"Unassigned");}
 const natural=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
 export function isCupRound(r:string){return /knockout|play.?off|round of|quarter|semi|final|eliminat|qualifier|winners? (?:round|bracket)|losers? (?:round|bracket)|third.place/i.test(r);}
-export function roundOrder(a:string,b:string){const rank=(v:string)=>{const s=v.toLowerCase();if(/matchday|group|league|round robin/.test(s)&&!isCupRound(s))return 0;if(/round of (\d+)/.test(s))return 100-Number(s.match(/round of (\d+)/)![1]);if(/quarter|play.?off/.test(s))return 100;if(/qualifier 1|eliminator/.test(s))return 101;if(/semi|qualifier 2/.test(s))return 102;if(/third.place/.test(s))return 103;if(/final reset/.test(s))return 105;if(/final/.test(s))return 104;if(/winners?|losers?/.test(s))return 101;return 50;};return rank(a)-rank(b)||natural.compare(a,b);}
+export function roundOrder(a:string,b:string){const rank=(v:string)=>{const s=canonicalRound(v).toLowerCase();if(/matchday|group|league|round robin/.test(s)&&!isCupRound(s))return 0;if(/round of (\d+)/.test(s))return 100-Number(s.match(/round of (\d+)/)![1]);if(/quarter|play.?off/.test(s))return 100;if(/qualifier 1|eliminator/.test(s))return 101;if(/semi|qualifier 2/.test(s))return 102;if(/third.place/.test(s))return 103;if(/final reset/.test(s))return 105;if(/final/.test(s))return 104;if(/winners?|losers?/.test(s))return 101;return 50;};return rank(a)-rank(b)||natural.compare(canonicalRound(a),canonicalRound(b));}
 
 /** Only explicit winner/loser references can become bracket connectors. */
 export function bracketSource(label:string):{round:string;number:number}|null{

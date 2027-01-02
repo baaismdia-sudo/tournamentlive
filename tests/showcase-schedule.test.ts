@@ -20,3 +20,7 @@ assert.deepEqual(bracketSource("Winner of quarter-final 2"),{round:"quarter-fina
 assert.deepEqual(bracketSource("Loser of qualifier 1"),{round:"qualifier 1",number:1});
 assert.equal(bracketSource("Rank 1"),null);
 console.log("PASS: natural fixture order and explicit bracket dependencies");
+
+assert.equal(roundLabel({round:"Match day 2"}),"Matchday 2");
+assert(roundOrder("Match day 2","Matchday 5")<0);
+assert.equal(roundOrder("MatchDay 02","Matchday 2"),0);
